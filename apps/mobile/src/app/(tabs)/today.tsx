@@ -49,14 +49,23 @@ export default function Today() {
     (entry) => !state.templates.some((meal) => meal.id === entry.id),
   );
   const eaten = total.kcal;
-  const remaining =
-    targets && eaten !== null ? targets.kcal - eaten : null;
+  const remaining = targets && eaten !== null ? targets.kcal - eaten : null;
   const nextMeal = state.templates.find(
     (meal) => !entries.some((entry) => entry.id === meal.id),
   );
   const confirmedCount = entries.filter(
     (entry) => entry.status === "confirmed",
   ).length;
+  const workouts = state.workouts;
+  const plannedWorkouts =
+    workouts?.schedule.filter(
+      (slot) =>
+        slot.date === date &&
+        !slot.skipped &&
+        !workouts.sessions.some((session) => session.scheduleId === slot.id),
+    ) ?? [];
+  const completedWorkouts =
+    workouts?.sessions.filter((session) => session.date === date).length ?? 0;
   return (
     <MobileFrame
       bottomInset={false}
@@ -124,7 +133,11 @@ export default function Today() {
               accessibilityLabel={`${formatValue(eaten)} of ${targets.kcal} kilocalories eaten`}
             />
           ) : (
-            <RoutineRing count={count} total={state.templates.length} size={82} />
+            <RoutineRing
+              count={count}
+              total={state.templates.length}
+              size={82}
+            />
           )}
         </View>
         <View
@@ -188,6 +201,18 @@ export default function Today() {
           </Copy>
         )}
       </View>
+      <SettingsRow
+        title={workouts?.active ? "Resume workout" : "My workouts"}
+        detail={
+          workouts?.active
+            ? workouts.active.name
+            : `${plannedWorkouts.length} planned · ${completedWorkouts} completed today`
+        }
+        icon="barbell-outline"
+        onPress={() =>
+          router.push(workouts?.active ? "/workout-session" : "/workouts")
+        }
+      />
       <SettingsRow
         title="Today's meals"
         detail={`${entries.length} checked in · ${state.templates.length} usual meals`}

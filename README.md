@@ -29,6 +29,7 @@
 | --- | --- | --- |
 | **Today** | Check in on meals and start adding food | Confirm what you ate, adjust portions or skip a meal. Planning a meal does not automatically record it as eaten. |
 | **My Plan** | Organize your usual meals and access meal prep | Edit reusable meals and plan batches. Changing a template does not rewrite previous food logs. |
+| **My workouts** (from Today or My Plan) | Plan routines, schedule training and log sets | Reusable routines, reps/load or time, pause/rest/resume, finish review and local workout history. |
 | **History** | Review intake and nutrition trends | Recorded meals and calorie/protein charts, including 7/30-day views. Missing records are not treated as zero intake. |
 | **Profile** | Review preferences, account options and app information | Update answers and access optional cloud profile controls. A preferred check-in time does not currently schedule a reminder. |
 
@@ -92,8 +93,9 @@ Voice entry currently fills a field. A daily AI conversation that asks follow-up
 | Meal photos | Callable route or optional Firebase AI Logic route | Provider enablement, model availability, production protection and quality evaluation |
 | Voice input | OS speech integration and transcript review | Signed-build behavior and keyboard issue; full AI conversation pending |
 | Accounts/cloud copies | Email/password UI; profile and prep save/restore repositories | Full diary sync, local account isolation and cloud release checks |
+| Workouts | Reusable routines, weekly calendar, set/reps/kg/lb or time, pause/rest/resume and completed history | Local storage only; physical-device checks, export and cloud sync remain separate |
 | Notifications | Frequency/time preferences collected | Permissions, tokens, scheduling, delivery and deep links |
-| Wider fitness features | Product requirements and some preference fields | Workouts, sleep, hydration, caffeine, wearable sync and approved AI memory |
+| Wider fitness features | Product requirements and some preference fields | Sleep, hydration, caffeine, wearable sync and approved AI memory |
 
 ## System architecture
 
@@ -181,6 +183,7 @@ AppState (version 1)
       quantity + unit + source
       kcal / protein / carbs / fat (number or unknown)
   mealPrep?                     planned batches and preparation state
+  workouts?                    reusable routines, dated schedule, active session and completed logs
 ```
 
 Fiber is not currently in the core nutrient model. A skipped meal and an unknown nutrient are different from a measured zero. Cloud profiles contain a validated profile object; cloud prep records contain a bounded serialized plan payload. These are whole-record copies, not a normalized cloud meal diary.
@@ -310,6 +313,8 @@ npm run dev
 Open `http://localhost:5173`. Root Firebase Hosting and Vercel configuration target `apps/web/dist`. Starting the website does not start or deploy the native app's backend.
 
 ## Testing and delivery
+
+Workout implementation (November 28, 2026): 112 mobile tests pass in Chicago and UTC, including 17 workout tests; mobile typecheck/lint and web/iOS/Android bundle exports pass. Browser acceptance covered routine → schedule → log → reload/resume → finish → history. These checks do not replace physical-device testing. See the [workout feature and verification report](docs/workouts.md).
 
 From the repository root, after installing the relevant dependencies:
 

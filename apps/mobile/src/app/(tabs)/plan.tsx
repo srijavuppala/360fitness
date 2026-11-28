@@ -34,6 +34,12 @@ export default function Plan() {
       }
     >
       <SettingsRow
+        title="My workouts"
+        detail="Routines · weekly plan · workout logs"
+        icon="barbell-outline"
+        onPress={() => router.push("/workouts")}
+      />
+      <SettingsRow
         title="Meal prep for the week"
         detail="Batch recipes · groceries · Gemini analysis"
         icon="calendar-outline"

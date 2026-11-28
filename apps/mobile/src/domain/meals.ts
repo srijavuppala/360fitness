@@ -1,4 +1,6 @@
 import { MealPrep, validatePrep } from "./meal-prep";
+import { validateWorkouts, type WorkoutData } from "./workouts";
+import { localDate } from "./local-records";
 import {
   migrateSavedProfile,
   PersonalProfile,
@@ -6,6 +8,8 @@ import {
   validateProfile,
   validateProfileDraft,
 } from "./profile";
+
+export { localDate, newId } from "./local-records";
 
 export type Slot = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 export type Nutrients = {
@@ -36,6 +40,7 @@ export type AppState = {
   onboarding: "welcome" | "goals" | "routine" | "complete";
   goal: Goal;
   mealPrep?: MealPrep;
+  workouts?: WorkoutData;
   profile?: PersonalProfile;
   profileDraft?: ProfileDraft;
   templates: Meal[];
@@ -52,10 +57,6 @@ export function copyMeal(meal: Meal): Meal {
       nutrition: { ...food.nutrition },
     })),
   };
-}
-
-export function localDate(date = new Date()): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 export function lastDays(count: number, now = new Date()): string[] {
@@ -165,10 +166,6 @@ export function formatValue(value: number | null): string {
   return value === null ? "—" : Math.round(value).toLocaleString();
 }
 
-export function newId(): string {
-  return `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function parseSavedState(raw: string): AppState {
   const value = JSON.parse(raw) as AppState;
   if (
@@ -183,6 +180,7 @@ export function parseSavedState(raw: string): AppState {
     );
   }
   if (value.mealPrep !== undefined) validatePrep(value.mealPrep);
+  if (value.workouts !== undefined) validateWorkouts(value.workouts);
   const { profile, profileDraft } = migrateSavedProfile(
     value.profile,
     value.profileDraft,

@@ -4,7 +4,10 @@ import { completeProfileAnswers } from "../src/domain/fixtures";
 import { calculateTargets, directionLabel } from "../src/domain/targets";
 
 test("a typical lose-weight profile produces a deficit below maintenance", () => {
-  const targets = calculateTargets(completeProfileAnswers, new Date("2026-10-28"));
+  const targets = calculateTargets(
+    completeProfileAnswers,
+    new Date(2026, 9, 28, 12),
+  );
   assert.ok(targets);
   assert.equal(targets.direction, "lose");
   assert.ok(targets.kcal < targets.maintenance);
@@ -13,7 +16,10 @@ test("a typical lose-weight profile produces a deficit below maintenance", () =>
   assert.equal(targets.fat, Math.round((targets.kcal * 0.3) / 9));
   assert.equal(
     targets.carbs,
-    Math.max(0, Math.round((targets.kcal - targets.protein * 4 - targets.fat * 9) / 4)),
+    Math.max(
+      0,
+      Math.round((targets.kcal - targets.protein * 4 - targets.fat * 9) / 4),
+    ),
   );
   assert.equal(targets.weeksToGoal, 9);
   assert.equal(targets.goalDate, "2026-12-30");

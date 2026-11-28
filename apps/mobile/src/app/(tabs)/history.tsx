@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
+  Button,
   Card,
   Copy,
   DemoBanner,
@@ -15,7 +16,11 @@ import {
   styles,
 } from "../../components/ui";
 import { HistoryChart } from "../../components/HistoryChart";
-import { historyDays, averageLogged, daysOnTarget } from "../../domain/analytics";
+import {
+  historyDays,
+  averageLogged,
+  daysOnTarget,
+} from "../../domain/analytics";
 import { formatValue, localDate } from "../../domain/meals";
 import { calculateTargets } from "../../domain/targets";
 import { useApp } from "../../data/store";
@@ -37,11 +42,8 @@ export default function History() {
   const targets = state.profile
     ? calculateTargets(state.profile.answers)
     : null;
-  const dailyTarget =
-    nutrient === "kcal" ? targets?.kcal : targets?.protein;
-  const onTarget = dailyTarget
-    ? daysOnTarget(days, dailyTarget, nutrient)
-    : 0;
+  const dailyTarget = nutrient === "kcal" ? targets?.kcal : targets?.protein;
+  const onTarget = dailyTarget ? daysOnTarget(days, dailyTarget, nutrient) : 0;
   return (
     <Screen>
       <DemoBanner />
@@ -50,6 +52,15 @@ export default function History() {
         title="Your rhythm, over time."
         subtitle="A picture of what you’ve logged. Every day is a fresh start."
       />
+      <Button
+        secondary
+        icon="barbell-outline"
+        onPress={() =>
+          router.push({ pathname: "/workouts", params: { view: "history" } })
+        }
+      >
+        Workout history
+      </Button>
       <View style={styles.row}>
         {([7, 30] as const).map((value) => (
           <Pressable
@@ -101,9 +112,8 @@ export default function History() {
         </View>
         {targets ? (
           <Copy muted style={{ fontSize: 12, marginTop: 10 }}>
-            {onTarget} of {knownDays} logged{" "}
-            {knownDays === 1 ? "day" : "days"} within 10% of your{" "}
-            {formatValue(dailyTarget ?? null)}{" "}
+            {onTarget} of {knownDays} logged {knownDays === 1 ? "day" : "days"}{" "}
+            within 10% of your {formatValue(dailyTarget ?? null)}{" "}
             {nutrient === "kcal" ? "kcal" : "g protein"} target.
           </Copy>
         ) : null}
