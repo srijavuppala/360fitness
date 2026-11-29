@@ -1,4 +1,5 @@
 import { localDate, newId } from "./local-records";
+import { validateFitnessTracking, type FitnessTracking } from "./fitness-goals";
 
 export type WeightUnit = "kg" | "lb";
 export type WorkoutSet = {
@@ -47,6 +48,7 @@ export type WorkoutData = {
   schedule: WorkoutSchedule[];
   sessions: WorkoutSession[];
   active?: ActiveWorkout;
+  tracking?: FitnessTracking;
 };
 
 export function emptyWorkouts(): WorkoutData {
@@ -191,6 +193,7 @@ export function validateWorkouts(value: unknown): asserts value is WorkoutData {
       "Saved workouts could not be opened. Your data has not been replaced.",
     );
   value.routines.forEach(validateRoutine);
+  if (value.tracking !== undefined) validateFitnessTracking(value.tracking);
   unique(value.routines as WorkoutRoutine[]);
   for (const routine of value.routines as WorkoutRoutine[]) {
     if (

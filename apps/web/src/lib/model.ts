@@ -323,6 +323,7 @@ export function recordMap(state: WebState): Record<string, unknown> {
       value: {
         version: data.version,
         unit: data.unit,
+        tracking: data.tracking,
         revision: state.workoutRevision,
       },
     };
@@ -358,7 +359,10 @@ export function stateFromRecords(records: unknown[]): WebState {
         if (singletons.has(r.kind))
           throw new Error("Duplicate workout settings.");
         singletons.add(r.kind);
-        const meta = r.value as Pick<WorkoutData, "version" | "unit"> & {
+        const meta = r.value as Pick<
+          WorkoutData,
+          "version" | "unit" | "tracking"
+        > & {
           revision?: string;
         };
         if (meta.revision !== undefined) next.workoutRevision = meta.revision;
@@ -366,6 +370,7 @@ export function stateFromRecords(records: unknown[]): WebState {
           ...(next.workouts ?? emptyWorkouts()),
           version: meta.version,
           unit: meta.unit,
+          ...(meta.tracking !== undefined ? { tracking: meta.tracking } : {}),
         };
         break;
       }

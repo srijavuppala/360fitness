@@ -2,6 +2,9 @@ import {
   migrateSavedProfile,
   PersonalProfile,
   validateProfile,
+  validateAnswerShape,
+  profileSteps,
+  stepErrors,
 } from "./profile";
 
 export type CloudProfile = {
@@ -9,6 +12,8 @@ export type CloudProfile = {
   revision: number;
   generation: string;
   profile: PersonalProfile;
+  /** Older v2 profiles retain their actual answers and need one new answer on restore. */
+  needsExactAge?: boolean;
 };
 export function parseCloudProfile(value: unknown): CloudProfile {
   if (!value || typeof value !== "object")
@@ -30,12 +35,33 @@ export function parseCloudProfile(value: unknown): CloudProfile {
       );
     data.profile = profile;
   }
-  validateProfile(data.profile);
+  let needsExactAge = false;
+  if (
+    data.profile?.version === 2 &&
+    data.profile.answers?.ageYears === undefined
+  ) {
+    validateAnswerShape(data.profile.answers);
+    const errors = Object.assign(
+      {},
+      ...profileSteps.map((_, index) =>
+        stepErrors(data.profile.answers, index),
+      ),
+    );
+    delete errors.ageYears;
+    if (
+      Object.keys(errors).length ||
+      typeof data.profile.updatedAt !== "string" ||
+      !Number.isFinite(Date.parse(data.profile.updatedAt))
+    )
+      throw new Error("Saved cloud profile answers could not be opened.");
+    needsExactAge = true;
+  } else validateProfile(data.profile);
   return {
     schemaVersion: 1,
     revision: data.revision,
     generation: data.generation,
     profile: data.profile,
+    ...(needsExactAge ? { needsExactAge: true } : {}),
   };
 }
 export function assertRevision(actual: number, expected: number) {

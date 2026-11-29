@@ -35,6 +35,22 @@ test("stale cloud saves cannot overwrite a newer revision", () => {
   assert.doesNotThrow(() => assertRevision(5, 5));
   assert.throws(() => assertRevision(6, 5), /another device/);
 });
+test("a legacy v2 cloud profile without exact age remains readable and replaceable", () => {
+  const profile = validProfile();
+  delete profile.answers.ageYears;
+  const legacy = {
+    schemaVersion: 1,
+    revision: 7,
+    generation: "abcdefghijklmnopqrst",
+    profile,
+  };
+  const result = parseCloudProfile(legacy);
+  assert.equal(result.needsExactAge, true);
+  assert.equal(result.revision, 7);
+  assert.equal(result.generation, legacy.generation);
+  assert.deepEqual(result.profile.answers, profile.answers);
+  assert.equal(result.profile.answers.ageYears, undefined);
+});
 test("account failures do not expose raw provider details", () => {
   assert.match(accountError({ code: "unavailable" }), /local profile is safe/);
   assert.doesNotMatch(

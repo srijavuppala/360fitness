@@ -24,8 +24,20 @@ import {
 } from "../components/ui";
 import { useApp } from "../data/store";
 import { CloudProfile } from "../domain/cloud-profile";
-import { answerLabel, PersonalProfile, saveProfile } from "../domain/profile";
+import {
+  answerLabel,
+  PersonalProfile,
+  saveProfile,
+  migrateSavedProfile,
+} from "../domain/profile";
+import { DetailSheet } from "../components/MobileFrame";
+import {
+  prepareHealthRestore,
+  confirmHealthRestore,
+  type HealthRestoreReview,
+} from "../domain/health-restore";
 import { cloudConfigured, firebaseClient } from "../services/cloud/firebase";
+import { healthRepository } from "../services/cloud/health-repository";
 import { profileRepository } from "../services/cloud/profile-repository";
 import { accountError } from "../services/cloud/errors";
 
@@ -34,6 +46,7 @@ type Review = {
   revision: number;
   generation: string | null;
   profile: PersonalProfile;
+  needsExactAge?: boolean;
 };
 type Remote = { uid: string; value: CloudProfile | null; fromCache: boolean };
 
@@ -50,6 +63,9 @@ export default function Account() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [review, setReview] = useState<Review | null>(null);
+  const [healthReview, setHealthReview] = useState<HealthRestoreReview | null>(
+    null,
+  );
   const [attempt, setAttempt] = useState(0);
   const working = useRef(false);
   const sessionUid = useRef<string | undefined>(undefined);
@@ -77,6 +93,7 @@ export default function Account() {
               sessionUid.current = next?.uid;
               setRemote(null);
               setReview(null);
+              setHealthReview(null);
             }
           },
           () => {
@@ -175,10 +192,21 @@ export default function Account() {
         throw new Error(
           "Your cloud profile changed. Review the latest version before restoring.",
         );
-      await update((previous) => ({
-        ...saveProfile(previous, review.profile.answers),
-        profile: review.profile,
-      }));
+      if (review.needsExactAge) {
+        const { profileDraft } = migrateSavedProfile(review.profile, undefined);
+        if (!profileDraft)
+          throw new Error("This profile could not be restored.");
+        await update((previous) => ({
+          ...previous,
+          profileDraft,
+          onboarding: "goals",
+        }));
+        router.push("/preferences");
+      } else
+        await update((previous) => ({
+          ...saveProfile(previous, review.profile.answers),
+          profile: review.profile,
+        }));
       setMessage(
         "Cloud profile saved on this device. Your meals are unchanged; unfinished profile answers were replaced.",
       );
@@ -350,6 +378,12 @@ export default function Account() {
             {cloud ? (
               <>
                 <ProfileSummary profile={cloud.profile} />
+                {cloud.needsExactAge ? (
+                  <Copy muted>
+                    This backup predates the exact-age question. Restore its
+                    answers to review them and add your age. No age is guessed.
+                  </Copy>
+                ) : null}
                 <Copy muted>
                   Version {cloud.revision} · Saved{" "}
                   {new Date(cloud.profile.updatedAt).toLocaleString()}
@@ -363,6 +397,7 @@ export default function Account() {
                       revision: cloud.revision,
                       generation: cloud.generation,
                       profile: cloud.profile,
+                      needsExactAge: cloud.needsExactAge,
                     })
                   }
                 >
@@ -390,6 +425,68 @@ export default function Account() {
                   : "Your cloud profile will appear after connecting."}
               </Copy>
             )}
+          </Card>
+          <Section title="Health information (optional)" />
+          <Card>
+            <Copy muted>
+              Health answers stay on this device unless you choose to back them
+              up here. A backup is stored in your private account space,
+              readable only by you. You can delete it at any time.
+            </Copy>
+            <Button
+              secondary
+              disabled={busy || !connected || !state.health}
+              onPress={() =>
+                void run(async () => {
+                  await healthRepository(firebaseClient().db, account.uid).save(
+                    state.health!,
+                  );
+                  setMessage("Your health information is backed up.");
+                })
+              }
+            >
+              Back up my health information
+            </Button>
+            <Button
+              secondary
+              disabled={busy || !connected || !ready}
+              onPress={() =>
+                void run(async () => {
+                  const saved = await healthRepository(
+                    firebaseClient().db,
+                    account.uid,
+                  ).get();
+                  if (!saved) {
+                    setMessage("No health backup in this account.");
+                    return;
+                  }
+                  if (firebaseClient().auth.currentUser?.uid !== account.uid)
+                    throw new Error("Account changed.");
+                  setHealthReview(
+                    prepareHealthRestore(state, saved, account.uid),
+                  );
+                })
+              }
+            >
+              Review health restore
+            </Button>
+            <Button
+              secondary
+              disabled={busy || !connected}
+              onPress={() =>
+                void run(async () => {
+                  await healthRepository(
+                    firebaseClient().db,
+                    account.uid,
+                  ).remove();
+                  setMessage(
+                    "Health backup deleted. Your on-device answers remain.",
+                  );
+                })
+              }
+            >
+              Delete health backup
+            </Button>
           </Card>
           {review ? (
             <Card>
@@ -431,6 +528,7 @@ export default function Account() {
                 await signOut(firebaseClient().auth);
                 setRemote(null);
                 setReview(null);
+                setHealthReview(null);
                 setMessage(
                   "Signed out. Local meals and profile remain on this device.",
                 );
@@ -446,6 +544,57 @@ export default function Account() {
           </Copy>
         </>
       )}
+      {healthReview ? (
+        <DetailSheet
+          title="Review health restore"
+          visible
+          onClose={() => setHealthReview(null)}
+        >
+          <Copy>
+            This replaces the health answers on this device with the reviewed
+            account backup.
+          </Copy>
+          <Copy muted>
+            Backup saved{" "}
+            {new Date(healthReview.backup.health.updatedAt).toLocaleString()}
+          </Copy>
+          <HealthBackupSummary health={healthReview.backup.health} />
+          <Button
+            disabled={busy || !connected}
+            onPress={() =>
+              void run(async () => {
+                const uid = firebaseClient().auth.currentUser?.uid ?? "";
+                if (uid !== healthReview.uid)
+                  throw new Error("Account changed.");
+                const latest = await healthRepository(
+                  firebaseClient().db,
+                  uid,
+                ).get();
+                await update((previous) =>
+                  confirmHealthRestore(
+                    previous,
+                    healthReview,
+                    latest,
+                    firebaseClient().auth.currentUser?.uid ?? "",
+                  ),
+                );
+                setHealthReview(null);
+                setMessage("Health information restored to this device.");
+              })
+            }
+          >
+            Confirm health restore
+          </Button>
+          <Button
+            secondary
+            disabled={busy}
+            onPress={() => setHealthReview(null)}
+          >
+            Cancel health restore
+          </Button>
+          {error ? <Notice error>{error}</Notice> : null}
+        </DetailSheet>
+      ) : null}
       {error ? <Notice error>{error}</Notice> : null}
       {message ? <Notice>{message}</Notice> : null}
       {cloudConfigured ? (
@@ -473,6 +622,43 @@ function ProfileSummary({ profile }: { profile: PersonalProfile }) {
         {answerLabel(profile.answers, "currentWeightKg")} now · target{" "}
         {answerLabel(profile.answers, "targetWeightKg")}
       </Copy>
+    </>
+  );
+}
+function HealthBackupSummary({
+  health,
+}: {
+  health: HealthRestoreReview["backup"]["health"];
+}) {
+  return (
+    <>
+      <Copy>
+        {health.conditions?.join(" · ") || "No health conditions selected"}
+      </Copy>
+      {[
+        ["Other condition", health.conditionOther],
+        ["Kidney context", health.kidneyDialysis],
+        ["Life stage", health.lifeStage],
+        ["Dietary restrictions", health.dietaryRestrictions],
+        ["Restriction notes", health.dietaryRestrictionsNote],
+        ["Professional guidance", health.professionalGuidance],
+        ["Guidance notes", health.professionalGuidanceNote],
+      ].map(([label, value]) =>
+        value ? (
+          <Copy key={label} muted>
+            {label}: {value}
+          </Copy>
+        ) : null,
+      )}
+      {health.clinicianProtein ? (
+        <Copy muted>
+          Protein target: {health.clinicianProtein.grams} g ·{" "}
+          {health.clinicianProtein.source || "Source not recorded"}
+          {health.clinicianProtein.reviewBy
+            ? ` · Review by ${health.clinicianProtein.reviewBy}`
+            : ""}
+        </Copy>
+      ) : null}
     </>
   );
 }

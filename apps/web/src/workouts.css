@@ -966,3 +966,98 @@
     font-size: 16px;
   }
 }
+.fitness-goals {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+.fitness-goal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.fitness-goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.fitness-goal-card h3 {
+  font-size: 15px;
+}
+.fitness-goal-card > strong {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.fitness-goal-card progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--green);
+}
+.fitness-goal-card p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.fitness-weigh-in {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fitness-weigh-in form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.fitness-weigh-in label {
+  flex: 1;
+  min-width: 160px;
+}
+.fitness-goal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.fitness-goal-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--border);
+  padding: 16px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.fitness-goal-form legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+.fitness-weight-history {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+}
+.fitness-weight-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .fitness-goal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fitness-weigh-in form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fitness-weigh-in label {
+    min-width: 0;
+  }
+  .fitness-goals .section-top {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}

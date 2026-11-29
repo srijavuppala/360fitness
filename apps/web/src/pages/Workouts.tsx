@@ -159,6 +159,9 @@ function WorkoutWorkspace({
           </button>
         }
       />
+      <Link className="text-button" to="/app/progress">
+        Goals & progress →
+      </Link>
       {error ? <Notice error>{error}</Notice> : null}
       {data.active ? (
         <section className="workout-resume">

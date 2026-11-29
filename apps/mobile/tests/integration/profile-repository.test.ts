@@ -9,8 +9,12 @@ import {
   terminate,
 } from "firebase/firestore";
 import { profileRepository } from "../../src/services/cloud/profile-repository";
+import { parseCloudProfile } from "../../src/domain/cloud-profile";
 import { saveProfile } from "../../src/domain/profile";
-import { completeProfileAnswers, initialState } from "../../src/domain/fixtures";
+import {
+  completeProfileAnswers,
+  initialState,
+} from "../../src/domain/fixtures";
 
 const profile = saveProfile(initialState(), {
   ...completeProfileAnswers,
@@ -35,6 +39,78 @@ after(async () => {
   await Promise.all(clients.map(terminate));
   await Promise.all(apps.map(deleteApp));
 });
+
+test(
+  "legacy v2 cloud answers can be reviewed, replaced and deleted without guessing age",
+  { timeout: 20000 },
+  async () => {
+    assert.ok(
+      process.env.FIRESTORE_EMULATOR_HOST,
+      "Use the local Firebase emulator.",
+    );
+    const legacy = structuredClone(profile);
+    delete legacy.answers.ageYears;
+    const generation = "legacygenerationabcd";
+    function wire(value: unknown): unknown {
+      if (typeof value === "number") return { integerValue: String(value) };
+      if (typeof value === "string") return { stringValue: value };
+      if (Array.isArray(value))
+        return { arrayValue: { values: value.map(wire) } };
+      return {
+        mapValue: {
+          fields: Object.fromEntries(
+            Object.entries(value as object).map(([key, item]) => [
+              key,
+              wire(item),
+            ]),
+          ),
+        },
+      };
+    }
+    async function seed(revision: number) {
+      const values = {
+        schemaVersion: 1,
+        revision,
+        generation,
+        profile: legacy,
+      };
+      const response = await fetch(
+        `http://127.0.0.1:8080/v1/projects/demo-nourish/databases/(default)/documents/mobileProfiles/${uid}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: "Bearer owner",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            fields: Object.fromEntries(
+              Object.entries(values).map(([key, item]) => [key, wire(item)]),
+            ),
+          }),
+        },
+      );
+      assert.equal(response.ok, true, await response.text());
+    }
+    await seed(7);
+    const repository = profileRepository(clients[0], uid);
+    const opened = parseCloudProfile(
+      (await getDoc(doc(clients[0], "mobileProfiles", uid))).data(),
+    );
+    assert.equal(opened.needsExactAge, true);
+    assert.equal(opened.profile.answers.ageYears, undefined);
+    await repository.save(profile, 7, generation);
+    assert.equal(
+      (await getDoc(doc(clients[0], "mobileProfiles", uid))).data()!.revision,
+      8,
+    );
+    await seed(9);
+    await repository.remove(9, generation);
+    assert.equal(
+      (await getDoc(doc(clients[0], "mobileProfiles", uid))).exists(),
+      false,
+    );
+  },
+);
 
 test(
   "two devices observe profile saves, reject stale overwrites, restore and delete",

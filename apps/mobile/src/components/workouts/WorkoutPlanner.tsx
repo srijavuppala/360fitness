@@ -176,6 +176,9 @@ export function WorkoutPlanner() {
         </View>
       ) : null}
       {tab === "routines" ? <WorkoutSteps /> : null}
+      <SmallButton onPress={() => router.push("/fitness-progress")}>
+        Goals & progress
+      </SmallButton>
       <View style={ws.tabs}>
         {(["routines", "week", "history"] as const).map((value) => (
           <View key={value} style={{ flex: 1 }}>

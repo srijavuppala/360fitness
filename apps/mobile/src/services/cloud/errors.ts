@@ -1,4 +1,6 @@
+import { HealthRestoreError } from "../../domain/health-restore";
 export function accountError(error: unknown): string {
+  if (error instanceof HealthRestoreError) return error.message;
   const code = (error as { code?: string })?.code;
   if (code === "auth/invalid-email") return "Enter a valid email address.";
   if (

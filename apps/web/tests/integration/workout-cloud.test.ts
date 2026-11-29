@@ -21,6 +21,10 @@ import {
   deleteRoutine,
 } from "../../../mobile/src/domain/workouts";
 import { starterRoutine } from "../../../mobile/src/domain/workout-library";
+import {
+  saveFitnessGoals,
+  logWeighIn,
+} from "../../../mobile/src/domain/fitness-goals";
 
 test("Firestore workout saves are atomic, reject stale sessions and serialize schedule/deletion races", async () => {
   assert.ok(
@@ -44,9 +48,28 @@ test("Firestore workout saves are atomic, reject stale sessions and serialize sc
         ).docs.map((d) => d.data()),
       );
     const routine = starterRoutine(0, "kg");
+    const tracking = logWeighIn(
+      saveFitnessGoals(
+        undefined,
+        {
+          weeklySessions: "3",
+          strengthName: "Chair squat",
+          strengthReps: "10",
+          strengthWeight: "20",
+          startWeight: "80",
+          targetWeight: "75",
+        },
+        "kg",
+        "2026-11-28",
+      ),
+      "2026-11-28",
+      "78",
+      "kg",
+      "2026-11-28",
+    );
     await saveRecordChanges(db, user.uid, emptyState(), {
       ...emptyState(),
-      workouts: saveRoutine(emptyWorkouts(), routine),
+      workouts: { ...saveRoutine(emptyWorkouts(), routine), tracking },
     });
     let before = await read();
     const now = new Date();
@@ -76,6 +99,7 @@ test("Firestore workout saves are atomic, reject stale sessions and serialize sc
     );
     before = await read();
     const sessionId = before.workouts!.active!.id;
+    assert.deepEqual(before.workouts!.tracking, tracking);
     await saveRecordChanges(db, user.uid, before, {
       ...before,
       workouts: finishWorkout(before.workouts!, sessionId, 1200, now),
@@ -102,6 +126,7 @@ test("Firestore workout saves are atomic, reject stale sessions and serialize sc
       1,
     );
     const final = await read(); // Also verifies the whole account remains valid.
+    assert.deepEqual(final.workouts!.tracking, tracking);
     assert.ok(final.workoutRevision);
     assert.equal(final.workouts!.sessions.length, 1);
     const other = initializeApp(

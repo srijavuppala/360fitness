@@ -1,3 +1,4 @@
+import { HealthProfile, validateHealthProfile } from "./health";
 import { MealPrep, validatePrep } from "./meal-prep";
 import { validateWorkouts, type WorkoutData } from "./workouts";
 import { localDate } from "./local-records";
@@ -45,6 +46,10 @@ export type AppState = {
   workouts?: WorkoutData;
   profile?: PersonalProfile;
   profileDraft?: ProfileDraft;
+  /** Optional, consented health context; absent for users who never answered. */
+  health?: HealthProfile;
+  /** Preserve unreadable optional health data until the user replaces/removes it. */
+  healthUnreadable?: unknown;
   templates: Meal[];
   entries: Entry[];
 };
@@ -183,6 +188,16 @@ export function parseSavedState(raw: string): AppState {
   }
   if (value.mealPrep !== undefined) validatePrep(value.mealPrep);
   if (value.workouts !== undefined) validateWorkouts(value.workouts);
+  if (value.health !== undefined) {
+    // Optional section: an unreadable copy must not lock the user out of the
+    // app. Keep the raw copy while running in the safe "not assessed" state.
+    try {
+      validateHealthProfile(value.health);
+    } catch {
+      value.healthUnreadable = value.health;
+      delete value.health;
+    }
+  }
   const { profile, profileDraft } = migrateSavedProfile(
     value.profile,
     value.profileDraft,

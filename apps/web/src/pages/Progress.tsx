@@ -10,6 +10,7 @@ import {
 } from "../lib/model";
 import { PageHeading } from "../components/ui";
 import { WorkoutProgress } from "../components/workouts/WorkoutOverview";
+import { FitnessGoals } from "../components/workouts/FitnessGoals";
 export default function Progress() {
   const { state } = useStore();
   const [period, setPeriod] = useState(7),
@@ -38,6 +39,7 @@ export default function Progress() {
           </div>
         }
       />
+      <FitnessGoals />
       <div className="insight-stats">
         {[
           [CalendarDays, `${logged.length} / ${period}`, "Days with meals"],
