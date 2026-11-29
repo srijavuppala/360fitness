@@ -1,5 +1,10 @@
 import { localDate, newId } from "./local-records";
 import { validateFitnessTracking, type FitnessTracking } from "./fitness-goals";
+import {
+  catalogExercise,
+  equipmentLevels,
+  type Equipment,
+} from "./exercise-catalog";
 
 export type WeightUnit = "kg" | "lb";
 export type WorkoutSet = {
@@ -41,6 +46,48 @@ export type ActiveWorkout = SessionBase & {
   pausedRestSeconds: number;
 };
 export type WorkoutSession = SessionBase & { finishedAt: string };
+export const coachGoals = ["strength", "muscle", "general"] as const;
+export const coachLevels = ["beginner", "intermediate", "advanced"] as const;
+export const coachFocuses = [
+  "auto",
+  "push",
+  "pull",
+  "legs",
+  "upper",
+  "lower",
+  "full",
+] as const;
+export const coachMinutes = [20, 30, 45, 60, 75] as const;
+export type CoachGoal = (typeof coachGoals)[number];
+export type CoachLevel = (typeof coachLevels)[number];
+export type CoachFocus = (typeof coachFocuses)[number];
+export type PlanFocus = Exclude<CoachFocus, "auto">;
+export type CoachNote = {
+  reason: string;
+  catalogId?: string;
+  calibrating: boolean;
+};
+/** Today's generated workout. A plan, never a completed record. */
+export type CoachPlan = {
+  date: string;
+  focus: PlanFocus;
+  routine: WorkoutRoutine;
+  notes: Record<string, CoachNote>;
+  /** Set once the plan has been started as a session. */
+  sessionId?: string;
+};
+export type CoachData = {
+  version: 1;
+  minutes: number;
+  equipment: Equipment;
+  level: CoachLevel;
+  goal: CoachGoal;
+  focus: CoachFocus;
+  daysPerWeek: number;
+  /** Catalog ids the person asked not to be recommended. */
+  excluded: string[];
+  plan?: CoachPlan;
+};
 export type WorkoutData = {
   version: 1;
   unit: WeightUnit;
@@ -49,6 +96,7 @@ export type WorkoutData = {
   sessions: WorkoutSession[];
   active?: ActiveWorkout;
   tracking?: FitnessTracking;
+  coach?: CoachData;
 };
 
 export function emptyWorkouts(): WorkoutData {
@@ -180,6 +228,48 @@ function validateSession(value: unknown, active: boolean) {
   )
     fail("This completed workout has no completed sets or duration.");
 }
+export function validateCoach(value: unknown): asserts value is CoachData {
+  if (
+    !object(value) ||
+    value.version !== 1 ||
+    !(coachMinutes as readonly unknown[]).includes(value.minutes) ||
+    !(equipmentLevels as readonly unknown[]).includes(value.equipment) ||
+    !(coachLevels as readonly unknown[]).includes(value.level) ||
+    !(coachGoals as readonly unknown[]).includes(value.goal) ||
+    !(coachFocuses as readonly unknown[]).includes(value.focus) ||
+    !number(value.daysPerWeek, 7, true) ||
+    value.daysPerWeek < 1 ||
+    !list(value.excluded, 100) ||
+    value.excluded.some((item) => !id(item) || !catalogExercise(item as string))
+  )
+    fail("Saved coach settings could not be opened.");
+  if (value.plan === undefined) return;
+  const plan = value.plan;
+  if (
+    !object(plan) ||
+    !validWorkoutDate(plan.date) ||
+    !(coachFocuses as readonly unknown[]).includes(plan.focus) ||
+    plan.focus === "auto" ||
+    (plan.sessionId !== undefined && !id(plan.sessionId)) ||
+    !object(plan.notes)
+  )
+    fail("Today’s planned workout could not be opened.");
+  validateRoutine(plan.routine);
+  const routine = plan.routine as WorkoutRoutine;
+  if (routine.exercises.some((e) => e.sets.some((set) => set.completed)))
+    fail("A planned workout cannot contain completed sets.");
+  const notes = plan.notes as Record<string, unknown>;
+  for (const [key, note] of Object.entries(notes))
+    if (
+      !routine.exercises.some((exercise) => exercise.id === key) ||
+      !object(note) ||
+      typeof note.reason !== "string" ||
+      note.reason.length > 200 ||
+      typeof note.calibrating !== "boolean" ||
+      (note.catalogId !== undefined && !catalogExercise(String(note.catalogId)))
+    )
+      fail("Today’s planned workout could not be opened.");
+}
 export function validateWorkouts(value: unknown): asserts value is WorkoutData {
   if (
     !object(value) ||
@@ -194,6 +284,7 @@ export function validateWorkouts(value: unknown): asserts value is WorkoutData {
     );
   value.routines.forEach(validateRoutine);
   if (value.tracking !== undefined) validateFitnessTracking(value.tracking);
+  if (value.coach !== undefined) validateCoach(value.coach);
   unique(value.routines as WorkoutRoutine[]);
   for (const routine of value.routines as WorkoutRoutine[]) {
     if (

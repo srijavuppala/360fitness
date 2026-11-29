@@ -20,7 +20,8 @@ import {
   type WorkoutExercise,
 } from "../domain/workouts";
 import { DetailSheet, MobileFrame } from "../components/MobileFrame";
-import { Button, Copy, Field, Notice } from "../components/ui";
+import { Button, Copy, Field, Icon, Notice } from "../components/ui";
+import { sessionRecords } from "../domain/workout-coach";
 import {
   AddExercise,
   ExerciseEditor,
@@ -60,7 +61,7 @@ function Session() {
   const [removeId, setRemoveId] = useState("");
   const [duration, setDuration] = useState("");
   const [actualDate, setActualDate] = useState("");
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const active = data.active;
@@ -87,6 +88,14 @@ function Session() {
           <Copy>
             Your completed sets and actual duration are saved on this device.
           </Copy>
+          {sessionRecords(data.sessions, finished).map((record) => (
+            <View key={record.name} style={[ws.row, { gap: 8 }]}>
+              <Icon name="trophy" color={c.accent} size={20} />
+              <Text style={[ws.name, { fontSize: 15 }]}>
+                New best: {record.name} · {record.reps} reps
+              </Text>
+            </View>
+          ))}
           <Button
             onPress={() =>
               router.replace({
@@ -357,7 +366,7 @@ function Session() {
                 })
               ) {
                 setSheet(null);
-                setFinished(true);
+                setFinished(active.id);
               }
             })()
           }

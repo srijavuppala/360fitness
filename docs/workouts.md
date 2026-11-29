@@ -93,6 +93,19 @@ Evidence: `apps/mobile/qa/workouts/` (including `workouts-tab-390.png`) and `app
 
 One pre-existing target-date test used a UTC-midnight string for a local-date calculation and failed in Chicago. Its fixture now constructs local noon; the production target calculation is unchanged.
 
+## Workout coach (Today · Body · Targets · Log)
+
+Added November 29, 2026 on native/Expo web. The Workouts tab now opens on **Today**, with icon tabs for Today, Body, Targets, Log, Routines and My week. Legacy `?view=history` links open Log.
+
+- **Today** generates a workout from a 46-exercise catalog (`src/domain/exercise-catalog.ts`: primary/assisting muscles, equipment level, load step, form cue, icon). The focus (push, pull, legs, upper, lower, full body) is ranked by muscle recovery and remaining weekly sets. New users start with full body. Length (20–75 min → 3–8 exercises), equipment (bodyweight ⊂ dumbbells ⊂ full gym), goal and experience live in optional `WorkoutData.coach`. Switch, shuffle, swap (same main muscle and equipment), remove, “don’t recommend again” and Save as routine are supported. The plan is stored once per day and locked once started. Starting it creates a normal active session without creating a routine.
+- **Weights** use double progression: reaching the top of the rep range on every set at the top load adds the smallest step (2.5 kg / 5 lb barbell, 2 kg / 2.5 lb dumbbell) and drops to the bottom of the range; otherwise aim for one more rep. Without history, a starting estimate is derived from profile body weight and marked as calibrating. Bodyweight moves progress reps; holds progress by 5 s (max 300 s).
+- **Body** estimates per-muscle recovery: each completed set adds fatigue (main muscle 1, assisting 0.5) that wears off over 72 h (chest, back, quads, hamstrings, glutes) or 48 h (others). Unchecked sets, unrecognized names and mobility never count.
+- **Targets** shows Monday–Sunday sets for push/pull/legs/core against targets scaled by experience and workout days, with per-muscle detail and the previous four weeks. Basis: weekly-volume dose–response research ([Schoenfeld et al. 2017](https://pubmed.ncbi.nlm.nih.gov/27433992/); [2022 review](https://pubmed.ncbi.nlm.nih.gov/35291645/)).
+- **Log** shows total workouts, weekly goal, a streak of weeks meeting the goal, lifted volume, milestones, a month calendar and best lifts (Epley estimated 1RM). The finish screen calls out new personal records; a first-ever lift is a baseline, not a record.
+- **Cloud backup**: verified users can back up/restore routines, calendar, history, goals and coach settings to `mobileWorkouts/{uid}` (revisioned transaction, 800 KB limit, owner-only rule). The in-progress session and today’s plan stay device-local; restore keeps them. **Deploy `firestore.rules` before using backup in production.**
+
+All coach logic is pure and shared, so the website can adopt it later. QA plan, defects found and results: [docs/qa/workout-coach-test-plan.md](qa/workout-coach-test-plan.md).
+
 ## Remaining checks and useful next improvements
 
 1. Test on actual iPhone/Android builds: native keyboards, VoiceOver/TalkBack, SQLite disk failures, background/foreground, force-close/resume and enlarged text. Browser reload/persistence does not prove native SQLite behavior. The visual timer has no background notification, vibration or audio.

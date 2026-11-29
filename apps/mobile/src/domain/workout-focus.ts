@@ -1,3 +1,5 @@
+import { catalogAreas, findCatalogExercise } from "./exercise-catalog";
+
 /** Display guidance only. Never infer anatomy from a partial/custom name. */
 export const bodyAreas = {
   shoulders: "Shoulders",
@@ -43,8 +45,11 @@ export function exerciseFocus(exercise: { name: string }): Focus {
     .replace(/[–—]/g, "-")
     .replace(/\s+/g, " ");
   const focus = Object.hasOwn(movements, name) ? movements[name] : undefined;
-  return focus
-    ? { ...focus, areas: [...focus.areas], specified: true }
+  if (focus) return { ...focus, areas: [...focus.areas], specified: true };
+  // Exact catalog names only; partial/custom names stay unspecified.
+  const item = findCatalogExercise(name);
+  return item
+    ? { areas: catalogAreas(item), goal: "Strength", specified: true }
     : { areas: [], goal: "Strength", specified: false };
 }
 
