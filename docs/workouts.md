@@ -48,9 +48,19 @@ Logging uses the word Weight, visible Done controls and optional inline help wit
 
 Acceptance: native image cards, preview, active-workout guard and expanded logging help were inspected at 390/320 px; the current native session was left unchanged. In the web guest test workspace, Mobility break preview → Save & start → two timed sets Done → Finish (two actual minutes) produced one additional completed session and one reusable routine. Existing week/history navigation remains available. Screenshots include `illustrated-choices-390.png`, `illustrated-preview-390.png`, `logging-help-390.png` and `set-controls-320.png` under mobile QA, plus the web illustrated choices.
 
+## Body focus guidance
+
+Workout choices and saved routines now show a Focus summary. Starter previews include a shared front/back body-area map, named target chips and a Targets label for each exercise. The active session and exercise editors retain compact text labels so the set inputs remain easy to reach. Both interfaces use the same exact-name lookup and schematic geometry; this adds no dependency, remote request or persisted metadata.
+
+New gym examples say “Dumbbell chest press”; mobility examples say “Shoulder circles” and “Standing calf stretch”. Existing saved routines and sessions retain their names. Custom or ambiguous names (including “Dumbbell press”, “Gentle mobility” and “Stretch”) show “Target not specified”; mixed routines explicitly disclose missing targets. The map shows general focus areas, not muscle activation intensity or a form demonstration. Endurance and mobility are labelled separately from strength.
+
+Target references include the ACE exercise library entries for [goblet squat](https://www.acefitness.org/resources/everyone/exercise-library/362/goblet-squat/), [push-up](https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/), [glute bridge](https://www.acefitness.org/resources/everyone/exercise-library/49/glute-bridge/), [dumbbell chest press](https://www.acefitness.org/resources/everyone/exercise-library/equipment/dumbbells/) and [calf stretches](https://www.acefitness.org/resources/everyone/exercise-library/equipment/no-equipment/?page=7). Labels and silhouette regions are simplified product guidance rather than an exhaustive muscle inventory.
+
+Body-focus acceptance: native 390 px preview and existing active-session labels inspected; its zero checked sets and entered 8 reps/44.09 lb remained intact. Website 320 px mobility preview displays only shoulders/calves highlighted, with no document overflow (320 px viewport and document width). Existing vague mobility exercises still show the unspecified fallback. Fresh code review found no material issues. Native VoiceOver/TalkBack and physical-device rendering remain manual release checks.
+
 ## Verification
 
-- Full mobile suite: **112/112 passing**, independently run with `TZ=America/Chicago` and `TZ=UTC`; **17 workout tests** cover legacy restore, data validation, snapshots, duplicate completion/calendar retries, units, date boundaries, schedule actions, pause/rest/resume, repeat and summaries.
+- Full mobile suite: **116/116 passing** after body-focus guidance (previous 112 also independently run with `TZ=America/Chicago` and `TZ=UTC`); **21 workout tests** cover focus classification, legacy restore, data validation, snapshots, duplicate completion/calendar retries, units, date boundaries, schedule actions, pause/rest/resume, repeat and summaries.
 - TypeScript and ESLint: passing. No dependency/lockfile changes.
 - Website: **19/19 tests**, ESLint, TypeScript and production build pass. Coverage includes old workspaces, JSON backup/cloud round trips, record boundaries, invalid draft retention, atomic completion transitions, log corrections and stale session guards. Its existing large Firebase chunk warning remains.
 - Actual web cloud adapter tested with local Firestore/Auth emulators on Java 21: atomic set/completion saves, stale session rejection, concurrent routine deletion/scheduling (exactly one commits), valid resulting account state and denied unauthenticated access. This test is included in GitHub Actions.

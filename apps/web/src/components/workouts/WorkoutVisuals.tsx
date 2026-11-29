@@ -6,6 +6,8 @@ import home from "../../../../mobile/assets/workouts/home.jpg";
 import gym from "../../../../mobile/assets/workouts/gym.jpg";
 import cardio from "../../../../mobile/assets/workouts/cardio.jpg";
 import mobility from "../../../../mobile/assets/workouts/mobility.jpg";
+import { ExerciseFocus, RoutineFocus } from "./WorkoutFocus";
+import { routineFocus } from "../../../../mobile/src/domain/workout-focus";
 
 const artwork = [home, gym, cardio, mobility];
 const cues = [
@@ -58,6 +60,9 @@ export function StarterCard({
       <span className="workout-picture-copy">
         <strong>{starter.name}</strong>
         <span className="muted">{cues[index]}</span>
+        <span className="workout-focus-label">
+          Focus: {routineFocus(starter.exercises).summary}
+        </span>
         <span>
           {starter.exercises.length}{" "}
           {starter.exercises.length === 1 ? "exercise" : "exercises"} · Preview
@@ -78,11 +83,13 @@ export function StarterPreview({
     <div className="workout-starter-preview">
       <img src={artwork[index]} alt="" width={640} height={640} />
       <p>{cues[index]}. Adjust the amounts to suit you while you log.</p>
+      <RoutineFocus exercises={routine.exercises} diagram />
       <h3>Here’s what’s included</h3>
       <ol>
         {routine.exercises.map((exercise) => (
           <li key={exercise.id}>
             <strong>{exercise.name}</strong>
+            <ExerciseFocus name={exercise.name} />
             <span className="muted">
               {exercise.kind === "strength"
                 ? `${exercise.sets.length} sets · ${exercise.sets[0].reps ?? "Your"} reps each`

@@ -4,6 +4,7 @@ import { workoutStarters } from "../../domain/workout-library";
 import type { WorkoutRoutine } from "../../domain/workouts";
 import { colors as c } from "../../theme";
 import { Copy, Icon } from "../ui";
+import { ExerciseFocus, RoutineFocus } from "./WorkoutFocus";
 
 export const workoutArt = [
   require("../../../assets/workouts/home.jpg"),
@@ -58,6 +59,7 @@ export function StarterCard({
       <View style={v.cardCopy}>
         <Text style={v.cardTitle}>{starter.name}</Text>
         <Text style={v.description}>{starterCues[index]}</Text>
+        <RoutineFocus exercises={starter.exercises} />
         <Text style={v.detail}>
           {starter.exercises.length}{" "}
           {starter.exercises.length === 1 ? "exercise" : "exercises"} · Preview
@@ -86,12 +88,14 @@ export function StarterPreview({
       <Copy>
         {starterCues[index]}. Adjust the amounts to suit you while you log.
       </Copy>
+      <RoutineFocus exercises={routine.exercises} diagram />
       <Text style={v.cardTitle}>Here’s what’s included</Text>
       {routine.exercises.map((exercise, i) => (
         <View key={exercise.id} style={v.previewRow}>
           <Text style={v.number}>{i + 1}</Text>
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={v.stepLabel}>{exercise.name}</Text>
+            <ExerciseFocus name={exercise.name} />
             <Text style={v.description}>
               {exercise.kind === "strength"
                 ? `${exercise.sets.length} sets · ${exercise.sets[0].reps ?? "Your"} reps each`

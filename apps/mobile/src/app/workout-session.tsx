@@ -38,6 +38,7 @@ import {
   ws,
 } from "../components/workouts/shared";
 import { WorkoutLoggingHelp } from "../components/workouts/WorkoutVisuals";
+import { RoutineFocus } from "../components/workouts/WorkoutFocus";
 import { colors as c } from "../theme";
 
 export default function WorkoutSessionScreen() {
@@ -253,6 +254,7 @@ function Session() {
         </View>
       ) : null}
       <DateLabel date={active.date} />
+      <RoutineFocus exercises={active.exercises} />
       <WorkoutLoggingHelp
         unit={active.unit}
         timedOnly={active.exercises.every(

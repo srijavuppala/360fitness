@@ -39,6 +39,7 @@ import {
   assertActiveUnchanged,
 } from "../lib/workout-records";
 import { WorkoutLoggingHelp } from "../components/workouts/WorkoutVisuals";
+import { RoutineFocus } from "../components/workouts/WorkoutFocus";
 import { Dialog, Notice, PageHeading } from "../components/ui";
 import {
   ExerciseFields,
@@ -271,6 +272,7 @@ function Session({
       ) : null}
       <div className="workout-session-grid">
         <div className="workout-session-exercises">
+          <RoutineFocus exercises={draft.exercises} />
           <WorkoutLoggingHelp
             unit={draft.unit}
             timedOnly={draft.exercises.every(

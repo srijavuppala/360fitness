@@ -875,6 +875,62 @@
 .workout-check.checked {
   color: #fff;
 }
+.workout-focus-label {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.workout-focus-panel {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #f1f4e9;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.workout-focus-panel h3 {
+  font-size: 16px;
+}
+.workout-focus-panel p {
+  margin: 0;
+}
+.workout-focus-figures {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+}
+.workout-focus-figures > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.workout-focus-panel .workout-focus-chips {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.workout-focus-panel .workout-focus-chips li {
+  background: var(--green);
+  color: #fff;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.workout-starter-preview .workout-focus-label,
+.workout-starter-preview .small-copy {
+  font-size: 12px;
+}
 @media (max-width: 760px) {
   .workout-first-steps {
     gap: 12px;

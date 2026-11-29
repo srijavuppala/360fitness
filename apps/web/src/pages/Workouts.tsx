@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { RoutineFocus } from "../components/workouts/WorkoutFocus";
 import {
   CalendarDays,
   Check,
@@ -436,6 +437,7 @@ function WorkoutWorkspace({
                   <span className="pill">{routine.unit}</span>
                 </div>
                 <h2>{routine.name}</h2>
+                <RoutineFocus exercises={routine.exercises} />
                 <p className="muted">
                   {routine.exercises.length} exercises ·{" "}
                   {routine.exercises.reduce((sum, e) => sum + e.sets.length, 0)}{" "}

@@ -3,6 +3,7 @@ import { Image, Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { localDate, newId } from "../../domain/meals";
 import { workoutStarters, starterRoutine } from "../../domain/workout-library";
+import { RoutineFocus } from "./WorkoutFocus";
 import {
   changeWeek,
   deleteRoutine,
@@ -368,6 +369,7 @@ export function WorkoutPlanner() {
           {data.routines.map((routine) => (
             <View key={routine.id} style={ws.card}>
               <Text style={ws.name}>{routine.name}</Text>
+              <RoutineFocus exercises={routine.exercises} />
               <Copy muted>
                 {routine.exercises.length} exercises ·{" "}
                 {routine.exercises.reduce((sum, e) => sum + e.sets.length, 0)}{" "}

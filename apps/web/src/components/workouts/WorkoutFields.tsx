@@ -7,6 +7,7 @@ import {
   type WorkoutExercise,
 } from "../../../../mobile/src/domain/workouts";
 import { newId } from "../../../../mobile/src/domain/local-records";
+import { ExerciseFocus } from "./WorkoutFocus";
 
 export function ExerciseFields({
   exercise,
@@ -62,6 +63,7 @@ export function ExerciseFields({
           <Trash2 size={17} />
         </button>
       </div>
+      <ExerciseFocus name={exercise.name} />
       {planning ? (
         <div className="workout-exercise-options">
           <label>

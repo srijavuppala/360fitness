@@ -11,6 +11,7 @@ import { colors as c } from "../../theme";
 import { Copy, Field, Icon } from "../ui";
 import { SmallButton, ws } from "./shared";
 import { useWorkoutInputs } from "./WorkoutInputs";
+import { ExerciseFocus } from "./WorkoutFocus";
 
 /** Keep invalid/unsaved typing visible; only apply validated values on blur. */
 function NumberField({
@@ -163,6 +164,7 @@ export function ExerciseEditor({
       ) : (
         <Text style={ws.name}>{exercise.name}</Text>
       )}
+      <ExerciseFocus name={exercise.name} />
       {planning ? (
         <View style={ws.wrap}>
           {(["strength", "duration"] as const).map((kind) => (

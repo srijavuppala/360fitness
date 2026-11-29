@@ -17,7 +17,7 @@ export const workoutStarters = [
     exercises: [
       { name: "Goblet squat", kind: "strength" },
       { name: "Dumbbell row", kind: "strength" },
-      { name: "Dumbbell press", kind: "strength" },
+      { name: "Dumbbell chest press", kind: "strength" },
     ],
   },
   {
@@ -29,8 +29,8 @@ export const workoutStarters = [
     name: "Mobility break",
     detail: "Timed · 2 exercises",
     exercises: [
-      { name: "Gentle mobility", kind: "duration" },
-      { name: "Stretch", kind: "duration" },
+      { name: "Shoulder circles", kind: "duration" },
+      { name: "Standing calf stretch", kind: "duration" },
     ],
   },
 ] as const;
