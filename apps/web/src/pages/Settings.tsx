@@ -150,7 +150,7 @@ export default function Settings() {
             <p className="muted">
               {user
                 ? `Signed in as ${user.email}. Changes are saved to your account.`
-                : "Your meals stay in this browser. Export a backup to keep a copy."}
+                : "Your meals and workouts stay in this browser. Export a backup to keep a copy."}
             </p>
             {user ? (
               <button
@@ -180,8 +180,8 @@ export default function Settings() {
             </span>
             <h2>Your data belongs to you.</h2>
             <p className="muted">
-              Download a backup of your meal plans, diary, water logs and
-              preferences.
+              Download a backup of your meal plans, diary, water logs, workouts
+              and preferences.
             </p>
             <button className="button secondary full" onClick={download}>
               <Download size={16} />

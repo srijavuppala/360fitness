@@ -52,23 +52,29 @@ export function useWorkoutClock(interval = 1000, refreshKey?: unknown) {
 export function WorkoutHeading({
   title,
   subtitle,
+  back = true,
 }: {
   title: string;
   subtitle?: string;
+  back?: boolean;
 }) {
   return (
     <View style={ws.heading}>
       <View style={ws.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to my plan"
-          style={ws.iconButton}
-          onPress={() =>
-            router.canGoBack() ? router.back() : router.replace("/(tabs)/plan")
-          }
-        >
-          <Icon name="arrow-back" />
-        </Pressable>
+        {back ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to my plan"
+            style={ws.iconButton}
+            onPress={() =>
+              router.canGoBack()
+                ? router.back()
+                : router.replace("/(tabs)/plan")
+            }
+          >
+            <Icon name="arrow-back" />
+          </Pressable>
+        ) : null}
         <Text accessibilityRole="header" style={ws.title}>
           {title}
         </Text>

@@ -14,6 +14,7 @@ import {
   Plus,
   LogOut,
   ShieldCheck,
+  Dumbbell,
 } from "lucide-react";
 import { Logo, Notice } from "./ui";
 import { useStore } from "../lib/store";
@@ -21,6 +22,7 @@ const navigation = [
   ["/app", "Overview", LayoutDashboard],
   ["/app/diary", "Food diary", Utensils],
   ["/app/plan", "Meal plan", BookOpen],
+  ["/app/workouts", "Workouts", Dumbbell],
   ["/app/library", "Food library", Search],
   ["/app/progress", "Progress", ChartNoAxesCombined],
   ["/app/settings", "Settings", Settings],
@@ -41,7 +43,7 @@ export function Layout() {
     };
   }, []);
   useEffect(() => {
-    document.title = `${navigation.find(([path]) => path === location.pathname)?.[1] ?? "Workspace"} · 360° Fitness`;
+    document.title = `${navigation.find(([path]) => path === location.pathname || (path !== "/app" && location.pathname.startsWith(`${path}/`)))?.[1] ?? "Workspace"} · 360° Fitness`;
   }, [location.pathname]);
   return (
     <div className="app-shell">
@@ -86,7 +88,7 @@ export function Layout() {
         <div className="sidebar-note">
           <span className="sunburst">✳</span>
           <h3>A little, every day.</h3>
-          <p>Make your usual meals the easiest part of your routine.</p>
+          <p>Make meals and movement the easiest parts of your routine.</p>
           <Link to="/app/plan" onClick={() => setOpen(false)}>
             Build your plan
             <ArrowUpRight size={17} />
@@ -153,7 +155,7 @@ export function Layout() {
             <WifiOff size={16} />
             {user
               ? "You’re offline. Reconnect to save account changes."
-              : "You’re offline. Your local meal log still works."}
+              : "You’re offline. Your local meal and workout logs still work."}
           </div>
         )}
         <main id="main-content" tabIndex={-1}>

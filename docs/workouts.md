@@ -1,10 +1,10 @@
 # Workouts: planning, logging and verification
 
-Implemented November 28, 2026 in `apps/mobile`, including its Expo browser preview. The independent `apps/web` companion website is not connected to these workout records.
+Implemented November 28, 2026 in the original `apps/web` interface and `apps/mobile`. Both use the same pure workout domain. The web account workspace and native per-installation workspace remain separate; their records do not automatically synchronize with each other.
 
 ## What people can do
 
-Open **My Plan → My workouts**, or **Today → My workouts**. Create a reusable routine or edit a home, gym, cardio or mobility example. Add strength exercises with sets, reps and optional kg/lb loads; add timed exercises with seconds. Duplicate the previous set, change rest time, move exercises and remove unwanted sets. Choosing pounds converts existing loads and remembers the preference for new routines.
+On mobile, open the **Workouts** bottom tab, **My Plan → My workouts**, or **Today → My workouts**. On the website, open **Workouts** in the existing sidebar or phone navigation. Overview and Meal Plan link into training; Progress shows completed workouts, minutes and sets for its selected period. Create a reusable routine or edit a home, gym, cardio or mobility example. Add strength exercises with sets, reps and optional kg/lb loads; add timed exercises with seconds. Duplicate the previous set, change rest time, move exercises and remove unwanted sets. Choosing pounds converts existing loads and remembers the preference for new routines.
 
 **My week** schedules routines on real calendar dates. Move, skip, undo a skip or remove a planned workout. A schedule is not a completed workout. Start today's scheduled workout, or start directly from Routines. Use the existing active session before starting a second one.
 
@@ -14,25 +14,38 @@ Open **My Plan → My workouts**, or **Today → My workouts**. Create a reusabl
 
 ## How it is built
 
-| Part | Responsibility |
-| --- | --- |
-| `src/domain/workouts.ts` | Types, validation, immutable transitions, dates, units, timestamp-based timers and summaries |
-| `src/domain/workout-library.ts` | Small editable example routines; no catalog/API dependency |
-| `src/domain/local-records.ts` | Shared date/ID helpers; prevents a workout/meal import cycle |
-| `src/domain/meals.ts` | Adds optional versioned workout data to AppState and validates it on restore |
-| `src/components/workouts` | Routine and exercise editors, input commit registry, shared controls and save/error handling |
-| `src/app/workouts.tsx` | Weekly plan, reusable routines and history |
-| `src/app/workout-session.tsx` | Active logging, pause/rest/resume, finish review and discard |
+| Part                                                                        | Responsibility                                                                               |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `src/domain/workouts.ts`                                                    | Types, validation, immutable transitions, dates, units, timestamp-based timers and summaries |
+| `src/domain/workout-library.ts`                                             | Small editable example routines; no catalog/API dependency                                   |
+| `src/domain/local-records.ts`                                               | Shared date/ID helpers; prevents a workout/meal import cycle                                 |
+| `src/domain/meals.ts`                                                       | Adds optional versioned workout data to AppState and validates it on restore                 |
+| `src/components/workouts`                                                   | Routine and exercise editors, input commit registry, shared controls and save/error handling |
+| `src/app/(tabs)/training.tsx`, `src/components/workouts/WorkoutPlanner.tsx` | Visible native Workouts tab; `/workouts` redirects here for existing links                   |
+| `src/app/workout-session.tsx`                                               | Active logging, pause/rest/resume, finish review and discard                                 |
 
 Workout data lives in the existing local SQLite state record on phones, or localStorage in the browser preview. Legacy saves without workouts still open. All mutations use the existing serialized save queue; committed app state updates only after persistence succeeds. Failed numeric writes keep visible input for retry. An exercise name clears only after a successful add. Stable completion IDs and stable calendar operation IDs prevent repeated confirmations from duplicating records.
 
 No new runtime dependencies or AI requests. Timer ticks do not write to disk. Only the session screen updates each second; the planner's date check runs every 30 seconds and on app activation. Completed history initially renders ten entries, with Show more. Routine edits never rewrite existing sessions; changing units converts editable loads while past logs retain their recorded units. Workout totals do not alter food targets.
 
+## Original website integration
+
+The website retains its existing green/lime design, dialogs, sidebar and responsive menu. Its weekly calendar, routine editor, session logger and history use the shared workout transitions. Completed logs support corrections to actual sets, minutes and date. Last-performance hints show a previous completed set; Add set copies the prior set's values. Workout routes load lazily, and no new runtime dependency was added.
+
+Guest workout records are part of the existing versioned localStorage workspace. Session field drafts use per-tab, per-owner sessionStorage, preserving invalid numeric text across reload without overwriting another tab's draft. Closing a tab can clear unsaved field edits; use Save progress to persist them. Checking a set, pausing or finishing first validates and saves current inputs. Failed validation or writes retain the visible draft. A draft-specific session URL can recover the cached original session after reload, including when another tab finished or replaced it. Remote session changes keep the current editor open with a conflict message; stale edits and stale discard actions cannot replace newer saved progress. Guest saves use the browser Web Locks API plus a fresh-storage comparison; older browsers without Web Locks have comparison protection but cannot guarantee serialization between simultaneous processes.
+
+When existing Firebase configuration is enabled, workouts use owner-only `users/{uid}/webRecords` documents for metadata, each routine, calendar item, completed session and the active session. Every workout transaction compares the expected changed records and a shared metadata revision, then atomically writes the records and advances the revision. This prevents cross-record races such as scheduling a concurrently deleted routine. Completing a workout deletes active and adds history in the same transaction. Existing owner-only rules require no deployment change. Guest/account transitions remount the editor for that owner. Cloud configuration and live Google/App Check acceptance are still deployment checks.
+
+Existing Settings JSON export/restore includes workouts and accepts older meal-only backups. Web backups are not interchangeable with native app-state backups. Large cloud restores retain the existing 450-record operation limit; no history is silently truncated. The browser download event could not be captured in the automated session, so OS download/file-picker acceptance remains manual; JSON export/restore and cloud record round trips are covered by tests.
+
 ## Verification
 
 - Full mobile suite: **112/112 passing**, independently run with `TZ=America/Chicago` and `TZ=UTC`; **17 workout tests** cover legacy restore, data validation, snapshots, duplicate completion/calendar retries, units, date boundaries, schedule actions, pause/rest/resume, repeat and summaries.
 - TypeScript and ESLint: passing. No dependency/lockfile changes.
-- Companion website regression: all eight tests, lint, TypeScript and production build pass after extending the shared meal-domain module. Its existing large Firebase chunk warning remains.
+- Website: **19/19 tests**, ESLint, TypeScript and production build pass. Coverage includes old workspaces, JSON backup/cloud round trips, record boundaries, invalid draft retention, atomic completion transitions, log corrections and stale session guards. Its existing large Firebase chunk warning remains.
+- Actual web cloud adapter tested with local Firestore/Auth emulators on Java 21: atomic set/completion saves, stale session rejection, concurrent routine deletion/scheduling (exactly one commits), valid resulting account state and denied unauthenticated access. This test is included in GitHub Actions.
+- Original website browser acceptance: sidebar → starter customization → kg load and timed exercise → schedule today → start → invalid reps/reload/save rejection → correct 9 reps at 20 kg and 120 seconds → check two sets → pause/reload → review 25 actual minutes → finish/history. Correction to 10 reps and 26 minutes updated history and original Progress to one workout, 26 minutes and two checked sets. Inspected at desktop, 390 px and 320 px; narrow dialog document width was 320 px without horizontal overflow.
+- Visible native Workouts tab opens the extracted planner, retaining existing local routines and history. Web, iOS and Android exports pass with the new tab.
 - Web, iOS and Android bundle exports: passed. These establish bundling, not a signed install or physical-device acceptance.
 - Browser checks with a fictional local profile: create routine → edit 8 reps/20 kg → save → schedule today → start → change to 9 reps and check set → pause/reload → add a 120-second timed exercise → save/leave/reload → resume → review 25 minutes → complete → history. One log, two checked sets, nine strength reps, 180 kg of recorded load volume, 120 timed seconds and 25 actual minutes appeared correctly.
 - Invalid negative reps prevented finishing, retained the typed value and showed a correction. A failed add caused by those invalid inputs retained the exercise name; correction allowed adding it.
@@ -40,16 +53,16 @@ No new runtime dependencies or AI requests. Timer ticks do not write to disk. On
 - Phone-width inspection at 390 × 844 and 320 × 740: no horizontal clipping in inspected views, readable wrapping, fixed session actions and independently scrolling content.
 - Fresh code review found and rechecked fixes for failed-add text retention, calendar retry duplication and remembered units; no remaining material finding reported.
 
-Evidence: `apps/mobile/qa/workouts/weekly-plan-390.png`, `completed-log-390.png` and `completed-log-320.png` (fictional QA records). Existing meal-prep code still emits its pre-existing import-cycle warning in development; workouts do not introduce a new cycle. Build output can include existing toolchain color/environment warnings.
+Evidence: `apps/mobile/qa/workouts/` (including `workouts-tab-390.png`) and `apps/web/qa/workouts/` (desktop week and 390/320 px completed logs), all fictional QA records. Existing meal-prep code still emits its pre-existing import-cycle warning in development; workouts do not introduce a new cycle. Build output can include existing toolchain color/environment warnings.
 
 One pre-existing target-date test used a UTC-midnight string for a local-date calculation and failed in Chicago. Its fixture now constructs local noon; the production target calculation is unchanged.
 
 ## Remaining checks and useful next improvements
 
 1. Test on actual iPhone/Android builds: native keyboards, VoiceOver/TalkBack, SQLite disk failures, background/foreground, force-close/resume and enlarged text. Browser reload/persistence does not prove native SQLite behavior. The visual timer has no background notification, vibration or audio.
-2. Add a last-performance hint and optional “use last set” after observing real logging sessions. The current Add set already copies the previous set's values; Repeat carries the previous session's values with unchecked sets.
+2. Extend the website’s last-performance hint to native and consider an optional “use last set” after observing real logging sessions. Add set copies prior values; Repeat resets checkmarks.
 3. If users log long routines, show one exercise at a time or collapse completed exercises. Measure taps per set and time to begin before changing the flow.
 4. For larger histories, move workout events to indexed SQLite rows instead of extending the app's single JSON record. There are bounded limits (100 routines, 40 exercises per routine, 50 sets per exercise, 3,000 scheduled items, 5,000 sessions); reaching a bound returns an error rather than silently dropping history.
-5. Add explicit export/backup and account-isolated storage before cross-device sync. This module inherits the existing per-installation data workspace; sign-out does not clear or separate local workout records. No cloud workout sync or website/mobile synchronization is claimed.
+5. Bring native storage up to the website’s account isolation and backup model before adding native cross-device sync. Native workouts inherit the existing per-installation workspace; sign-out does not separate native local records. Web signed-in records synchronize through its existing account collection; website/native synchronization is not implemented.
 
 No Firebase deployment, app-store release or production rollout is part of this implementation.

@@ -10,7 +10,8 @@
     "test": "tsx --test tests/*.test.ts",
     "lint": "eslint .",
     "check": "npm run lint && npm test && npm run build",
-    "release:check": "node scripts/release-check.mjs"
+    "release:check": "node scripts/release-check.mjs",
+    "test:cloud": "node --import tsx --test tests/integration/*.test.ts"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.0",

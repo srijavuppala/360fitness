@@ -9,6 +9,7 @@ import {
   type Nutrients,
 } from "../lib/model";
 import { PageHeading } from "../components/ui";
+import { WorkoutProgress } from "../components/workouts/WorkoutOverview";
 export default function Progress() {
   const { state } = useStore();
   const [period, setPeriod] = useState(7),
@@ -61,6 +62,7 @@ export default function Progress() {
           );
         })}
       </div>
+      <WorkoutProgress period={period} />
       <section className="panel chart-panel">
         <div className="section-top">
           <div>

@@ -314,7 +314,7 @@ Open `http://localhost:5173`. Root Firebase Hosting and Vercel configuration tar
 
 ## Testing and delivery
 
-Workout implementation (November 28, 2026): 112 mobile tests pass in Chicago and UTC, including 17 workout tests; mobile typecheck/lint and web/iOS/Android bundle exports pass. Browser acceptance covered routine → schedule → log → reload/resume → finish → history. These checks do not replace physical-device testing. See the [workout feature and verification report](docs/workouts.md).
+Workout implementation (November 28, 2026): integrated into the original website navigation, Overview, Meal Plan and Progress, plus a visible native Workouts tab. Reusable routines, weekly plans, quick sets/reps/load/time, rest/pause/resume, history and web log corrections are available. Validation: 112 mobile tests, 19 website tests, local Firestore/Auth transaction integration, lint/typecheck and web/iOS/Android exports pass. Browser acceptance covered routine → schedule → log → reload/resume → finish → history/correction. Live account and physical-device acceptance remain release checks. See the [workout feature and verification report](docs/workouts.md).
 
 From the repository root, after installing the relevant dependencies:
 
@@ -326,6 +326,8 @@ npm --prefix apps/web run check
 npm --prefix functions test
 # Requires Java 21+:
 npm --prefix functions run test:profiles
+# Workout website transaction acceptance (from repository root):
+functions/node_modules/.bin/firebase emulators:exec --only firestore,auth --project demo-nourish "npm --prefix apps/web run test:cloud"
 ```
 
 Local validation on October 10 passed 90 mobile tests, 66 backend tests, 8 website tests, mobile typecheck/lint, the website build, rule-generation checks and iOS/Android/web exports. The local Firestore emulator run could not start with Java 17. These are historical results, not a continuously updated CI badge or live-device acceptance evidence.

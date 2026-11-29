@@ -7,6 +7,7 @@ import {
   type PropsWithChildren,
 } from "react";
 import { emptyState, parseBackup, validateState, type WebState } from "./model";
+import { assertRecordUnchanged } from "./workout-records";
 import type { User } from "firebase/auth";
 import type * as Cloud from "./cloud";
 export const cloudConfigured = [
@@ -154,7 +155,18 @@ export function Provider({ children }: PropsWithChildren) {
       if (owner) {
         if (!cloud) throw new Error("Sign-in is still loading.");
         await cloud.saveChanges(owner.uid, before, next);
-      } else localStorage.setItem(KEY, JSON.stringify(next));
+      } else {
+        const persist = () => {
+          if (epoch.current !== scope)
+            throw new Error(
+              "The workspace changed. Try again in the current account.",
+            );
+          assertRecordUnchanged(before, readLocal());
+          localStorage.setItem(KEY, JSON.stringify(next));
+        };
+        if (navigator.locks) await navigator.locks.request(KEY, persist);
+        else persist();
+      }
       if (epoch.current === scope) {
         // Connected state comes from the snapshot, which may also contain
         // another device's changes received while this write was pending.

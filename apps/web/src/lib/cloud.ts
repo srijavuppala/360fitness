@@ -12,15 +12,10 @@ import {
   reauthenticateWithPopup,
   type User,
 } from "firebase/auth";
-import {
-  getFirestore,
-  collection,
-  onSnapshot,
-  writeBatch,
-  doc,
-} from "firebase/firestore";
+import { getFirestore, collection, onSnapshot } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { changedRecords, stateFromRecords, type WebState } from "./model";
+import { stateFromRecords, type WebState } from "./model";
+import { saveRecordChanges } from "./cloud-records";
 
 const app = initializeApp({
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -63,19 +58,9 @@ export async function saveChanges(
   before: WebState,
   after: WebState,
 ) {
-  const changes = changedRecords(before, after);
-  if (changes.length > 450)
-    throw new Error(
-      "This operation changes too many records at once. Export your data and contact support.",
-    );
-  const batch = writeBatch(db);
-  for (const { key, value } of changes) {
-    const ref = doc(db, "users", uid, "webRecords", key);
-    if (value === null) batch.delete(ref);
-    else batch.set(ref, value as Record<string, unknown>);
-  }
-  await batch.commit();
+  return saveRecordChanges(db, uid, before, after);
 }
+
 export async function analyze(text: string, slot: string) {
   return (
     await httpsCallable(

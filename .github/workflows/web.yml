@@ -45,3 +45,7 @@ jobs:
         working-directory: apps/mobile
       - run: npm run test:profiles
         working-directory: functions
+      - run: npm ci
+        working-directory: apps/web
+      - name: Verify workout cloud transactions
+        run: functions/node_modules/.bin/firebase emulators:exec --only firestore,auth --project demo-nourish "npm --prefix apps/web run test:cloud"

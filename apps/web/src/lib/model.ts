@@ -32,6 +32,15 @@ import {
   type Food,
 } from "../../../mobile/src/domain/meals";
 import { sampleMeals } from "../../../mobile/src/domain/fixtures";
+import {
+  emptyWorkouts,
+  validateWorkouts,
+  type WorkoutData,
+  type WorkoutRoutine,
+  type WorkoutSchedule,
+  type WorkoutSession,
+  type ActiveWorkout,
+} from "../../../mobile/src/domain/workouts";
 
 export type Profile = {
   name: string;
@@ -54,6 +63,8 @@ export type WebState = {
   templates: Meal[];
   entries: Entry[];
   water: WaterEntry[];
+  workouts?: WorkoutData;
+  workoutRevision?: string;
 };
 export const id = () => crypto.randomUUID();
 export const emptyState = (): WebState => ({
@@ -197,6 +208,13 @@ export function validateState(state: WebState): WebState {
     !Array.isArray(state.water)
   )
     throw new Error("This backup is not a supported 360° Fitness file.");
+  if (
+    state.workoutRevision !== undefined &&
+    (typeof state.workoutRevision !== "string" ||
+      state.workoutRevision.length > 100)
+  )
+    throw new Error("Invalid workout revision.");
+  if (state.workouts !== undefined) validateWorkouts(state.workouts);
   const p = state.profile;
   if (
     typeof p.name !== "string" ||
@@ -283,7 +301,7 @@ export function logMeal(
   });
 }
 export function recordMap(state: WebState): Record<string, unknown> {
-  return Object.fromEntries([
+  const records: Record<string, unknown> = Object.fromEntries([
     ["profile", { kind: "profile", value: state.profile }],
     ...state.templates.map((value) => [
       `template-${value.id}`,
@@ -298,13 +316,80 @@ export function recordMap(state: WebState): Record<string, unknown> {
       { kind: "water", value },
     ]),
   ]);
+  if (state.workouts) {
+    const data = state.workouts;
+    records["workout-meta"] = {
+      kind: "workoutMeta",
+      value: {
+        version: data.version,
+        unit: data.unit,
+        revision: state.workoutRevision,
+      },
+    };
+    for (const value of data.routines)
+      records[`workout-routine-${value.id}`] = {
+        kind: "workoutRoutine",
+        value,
+      };
+    for (const value of data.schedule)
+      records[`workout-schedule-${value.id}`] = {
+        kind: "workoutSchedule",
+        value,
+      };
+    for (const value of data.sessions)
+      records[`workout-session-${value.id}`] = {
+        kind: "workoutSession",
+        value,
+      };
+    if (data.active)
+      records["workout-active"] = { kind: "workoutActive", value: data.active };
+  }
+  // Firestore rejects undefined, including optional fields nested in snapshots.
+  return JSON.parse(JSON.stringify(records));
 }
 export function stateFromRecords(records: unknown[]): WebState {
   const next = emptyState();
+  const singletons = new Set<string>();
   for (const raw of records) {
     const r = raw as { kind: string; value: unknown };
     if (!r || !r.value) throw new Error("Saved data could not be opened.");
     switch (r.kind) {
+      case "workoutMeta": {
+        if (singletons.has(r.kind))
+          throw new Error("Duplicate workout settings.");
+        singletons.add(r.kind);
+        const meta = r.value as Pick<WorkoutData, "version" | "unit"> & {
+          revision?: string;
+        };
+        if (meta.revision !== undefined) next.workoutRevision = meta.revision;
+        next.workouts = {
+          ...(next.workouts ?? emptyWorkouts()),
+          version: meta.version,
+          unit: meta.unit,
+        };
+        break;
+      }
+      case "workoutRoutine":
+        (next.workouts ??= emptyWorkouts()).routines.push(
+          r.value as WorkoutRoutine,
+        );
+        break;
+      case "workoutSchedule":
+        (next.workouts ??= emptyWorkouts()).schedule.push(
+          r.value as WorkoutSchedule,
+        );
+        break;
+      case "workoutSession":
+        (next.workouts ??= emptyWorkouts()).sessions.push(
+          r.value as WorkoutSession,
+        );
+        break;
+      case "workoutActive":
+        if (singletons.has(r.kind))
+          throw new Error("Duplicate active workouts.");
+        singletons.add(r.kind);
+        (next.workouts ??= emptyWorkouts()).active = r.value as ActiveWorkout;
+        break;
       case "profile":
         next.profile = r.value as Profile;
         break;

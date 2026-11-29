@@ -31,7 +31,13 @@ export function Dialog({
   children,
   onClose,
   wide = false,
-}: PropsWithChildren<{ title: string; onClose: () => void; wide?: boolean }>) {
+  eyebrow = "YOUR NUTRITION, YOUR WAY",
+}: PropsWithChildren<{
+  title: string;
+  onClose: () => void;
+  wide?: boolean;
+  eyebrow?: string;
+}>) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -54,7 +60,7 @@ export function Dialog({
       <div className="modal-inner">
         <header className="modal-header">
           <div>
-            <span className="eyebrow">YOUR NUTRITION, YOUR WAY</span>
+            <span className="eyebrow">{eyebrow}</span>
             <h2>{title}</h2>
           </div>
           <button

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Plus, BookOpen } from "lucide-react";
 import { useStore } from "../lib/store";
 import { starterMeals, id, type Meal } from "../lib/model";
@@ -27,6 +28,17 @@ export default function Plan() {
           </button>
         }
       />
+      <section className="panel workout-plan-link">
+        <div>
+          <h2>Meals and movement, side by side.</h2>
+          <p className="muted">
+            Build reusable workouts and fit them into your week.
+          </p>
+        </div>
+        <Link className="button secondary" to="/app/workouts">
+          Plan workouts
+        </Link>
+      </section>
       {state.templates.length ? (
         <div className="meal-grid">
           {state.templates.map((meal) => (

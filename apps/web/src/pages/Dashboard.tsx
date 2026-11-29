@@ -23,6 +23,7 @@ import {
 import { PageHeading, ProgressRing, SlotIcon } from "../components/ui";
 import { MealEditor } from "../components/MealEditor";
 import { Analysis } from "../components/Analysis";
+import { WorkoutOverview } from "../components/workouts/WorkoutOverview";
 export default function Dashboard() {
   const { state, update, busy } = useStore();
   const [editor, setEditor] = useState<Meal | null>(null),
@@ -208,6 +209,7 @@ export default function Dashboard() {
           </button>
         </section>
       </div>
+      <WorkoutOverview />
       <div className="two-column">
         <section className="panel">
           <div className="section-top">
