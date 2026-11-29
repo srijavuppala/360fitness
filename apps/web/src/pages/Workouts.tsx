@@ -5,7 +5,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   Copy,
   Dumbbell,
   Pencil,
@@ -43,6 +42,11 @@ import {
   useWorkoutTime,
 } from "../components/workouts/useWorkouts";
 import { assertRecordUnchanged } from "../lib/workout-records";
+import {
+  WorkoutSteps,
+  StarterCard,
+  StarterPreview,
+} from "../components/workouts/WorkoutVisuals";
 import { WorkoutLog } from "../components/workouts/WorkoutLog";
 
 export default function Workouts() {
@@ -65,11 +69,16 @@ function WorkoutWorkspace({
 }: Pick<ReturnType<typeof useWorkouts>, "data" | "run" | "busy" | "error">) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const view = ["routines", "history"].includes(params.get("view") ?? "")
+  const view = ["week", "history"].includes(params.get("view") ?? "")
     ? params.get("view")!
-    : "week";
+    : "routines";
   const now = useWorkoutTime(30000),
     today = localDate(now);
+  const starterLock = useRef(false);
+  const [starter, setStarter] = useState<{
+    index: number;
+    routine: WorkoutRoutine;
+  } | null>(null);
   const [date, setDate] = useState(today);
   const editorBase = useRef<WorkoutRoutine | undefined>(undefined);
   function openEditor(routine: WorkoutRoutine, existing = false) {
@@ -112,6 +121,27 @@ function WorkoutWorkspace({
       navigate("/app/workouts/session");
     }
   }
+  async function saveStarter(startNow: boolean) {
+    if (!starter || starterLock.current) return;
+    starterLock.current = true;
+    try {
+      const routine = starter.routine;
+      if (
+        await run(
+          (previous) => {
+            const saved = saveRoutine(previous, routine);
+            return startNow ? startWorkout(saved, routine.id, today) : saved;
+          },
+          startNow ? "Workout started" : "Routine saved",
+        )
+      ) {
+        setStarter(null);
+        if (startNow) navigate("/app/workouts/session");
+      }
+    } finally {
+      starterLock.current = false;
+    }
+  }
   function newRoutine() {
     openEditor({ id: newId(), name: "", unit: data.unit, exercises: [] });
   }
@@ -119,12 +149,12 @@ function WorkoutWorkspace({
     <div className="workouts-page">
       <PageHeading
         eyebrow="MOVE IN YOUR OWN WAY"
-        title="Your training, made simple."
-        subtitle="Plan a little. Show up. Keep a record of what you actually do."
+        title="Find your next workout."
+        subtitle="Choose a workout, log what you do, and see your progress."
         action={
-          <button className="button" onClick={newRoutine}>
+          <button className="button secondary" onClick={newRoutine}>
             <Plus size={17} />
-            Create routine
+            Build my own workout
           </button>
         }
       />
@@ -148,18 +178,19 @@ function WorkoutWorkspace({
           </Link>
         </section>
       ) : null}
+      {view === "routines" ? <WorkoutSteps /> : null}
       <div className="workout-toolbar">
         <div className="segmented" aria-label="Workout views">
           {[
+            ["routines", "Workouts"],
             ["week", "My week"],
-            ["routines", "Routines"],
             ["history", "History"],
           ].map(([key, label]) => (
             <button
               key={key}
               aria-pressed={view === key}
               className={view === key ? "active" : ""}
-              onClick={() => setParams(key === "week" ? {} : { view: key })}
+              onClick={() => setParams(key === "routines" ? {} : { view: key })}
             >
               {label}
             </button>
@@ -389,6 +420,12 @@ function WorkoutWorkspace({
       ) : null}
       {view === "routines" ? (
         <>
+          {data.routines.length ? (
+            <div className="section-top">
+              <h2>Your saved workouts</h2>
+              <span className="muted small-copy">Ready whenever you are</span>
+            </div>
+          ) : null}
           <div className="workout-routine-grid">
             {data.routines.map((routine) => (
               <section className="panel workout-routine" key={routine.id}>
@@ -424,6 +461,11 @@ function WorkoutWorkspace({
                   <Play size={16} />
                   Start workout
                 </button>
+                {data.active ? (
+                  <p className="muted small-copy">
+                    Resume or finish your current workout to start another.
+                  </p>
+                ) : null}
                 <div className="workout-actions">
                   <button
                     className="text-button"
@@ -482,27 +524,24 @@ function WorkoutWorkspace({
           <div className="section-top spaced">
             <div>
               <span className="eyebrow">A PLACE TO BEGIN</span>
-              <h2>Make a routine your own.</h2>
+              <h2>Choose a workout to try.</h2>
             </div>
           </div>
           <p className="muted">
-            Editable examples. Choose movements, loads and amounts that suit
-            you.
+            Preview the exercises first. Start as-is or make it your own.
           </p>
           <div className="workout-starter-grid">
-            {workoutStarters.map((starter, index) => (
-              <button
-                key={starter.name}
-                className="panel workout-starter"
-                onClick={() => openEditor(starterRoutine(index, data.unit))}
-              >
-                <span className="workout-list-icon">
-                  {index < 2 ? <Dumbbell size={23} /> : <Clock3 size={23} />}
-                </span>
-                <strong>{starter.name}</strong>
-                <span className="muted">{starter.detail}</span>
-                <span className="text-button">Customize routine</span>
-              </button>
+            {workoutStarters.map((item, index) => (
+              <StarterCard
+                key={item.name}
+                index={index}
+                onClick={() =>
+                  setStarter({
+                    index,
+                    routine: starterRoutine(index, data.unit),
+                  })
+                }
+              />
             ))}
           </div>
         </>
@@ -565,6 +604,51 @@ function WorkoutWorkspace({
         Workouts do not change your food target. Timers are visual; they do not
         send background alerts.
       </p>
+      {starter ? (
+        <Dialog
+          title={starter.routine.name}
+          eyebrow="PREVIEW YOUR WORKOUT"
+          onClose={() => {
+            if (!busy) setStarter(null);
+          }}
+        >
+          <StarterPreview index={starter.index} routine={starter.routine} />
+          {error ? <Notice error>{error}</Notice> : null}
+          <div className="workout-preview-actions">
+            <button
+              className="button full"
+              disabled={busy || !!data.active}
+              onClick={() => void saveStarter(true)}
+            >
+              <Play size={17} />
+              Save & start workout
+            </button>
+            {data.active ? (
+              <p className="muted small-copy">
+                Resume or finish your current workout before starting another.
+              </p>
+            ) : null}
+            <button
+              className="button secondary full"
+              disabled={busy}
+              onClick={() => {
+                const routine = starter.routine;
+                setStarter(null);
+                openEditor(routine);
+              }}
+            >
+              Customize first
+            </button>
+            <button
+              className="text-button"
+              disabled={busy}
+              onClick={() => void saveStarter(false)}
+            >
+              Save for later
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
       {editor ? (
         <WebRoutineEditor
           key={editor.id}
@@ -640,7 +724,7 @@ function WorkoutWorkspace({
                 ) {
                   setDate(plan.date);
                   setPlan(null);
-                  setParams({});
+                  setParams({ view: "week" });
                 }
               })()
             }

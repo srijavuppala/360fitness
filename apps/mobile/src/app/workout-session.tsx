@@ -37,6 +37,7 @@ import {
   WorkoutHeading,
   ws,
 } from "../components/workouts/shared";
+import { WorkoutLoggingHelp } from "../components/workouts/WorkoutVisuals";
 import { colors as c } from "../theme";
 
 export default function WorkoutSessionScreen() {
@@ -164,14 +165,19 @@ function Session() {
       header={
         <WorkoutHeading
           title={active.name}
-          subtitle="Adjust what you did, then check each completed set."
+          subtitle="Enter what you did. Tap Done after each set."
         />
       }
       footer={
         <View style={{ gap: 10 }}>
+          <Text style={ws.muted}>
+            {summary.sets
+              ? `${summary.sets} sets done · Ready when you are`
+              : "Mark a set Done below, then finish to save your workout."}
+          </Text>
           <Button
             icon="checkmark"
-            disabled={disabled}
+            disabled={disabled || summary.sets === 0}
             onPress={() => void reviewFinish()}
           >
             Finish workout
@@ -247,6 +253,12 @@ function Session() {
         </View>
       ) : null}
       <DateLabel date={active.date} />
+      <WorkoutLoggingHelp
+        unit={active.unit}
+        timedOnly={active.exercises.every(
+          (exercise) => exercise.kind === "duration",
+        )}
+      />
       {active.exercises.map((exercise) => (
         <ExerciseEditor
           key={exercise.id}
@@ -278,7 +290,7 @@ function Session() {
       />
       <Copy muted style={{ fontSize: 12 }}>
         Values save when you leave a field; set actions save immediately. Only
-        checked sets count. Template changes never replace a finished log.
+        sets marked Done count. Editing a routine keeps your past logs.
       </Copy>
       <SmallButton
         danger
@@ -297,7 +309,8 @@ function Session() {
         {error ? <Notice error>{error}</Notice> : null}
         <Text style={ws.name}>{active.name}</Text>
         <Copy>
-          {summary.sets} completed sets · {summary.reps} reps
+          {summary.sets} completed sets
+          {summary.reps ? ` · ${summary.reps} reps` : ""}
         </Copy>
         <Field
           label="Actual duration (minutes)"

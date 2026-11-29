@@ -166,7 +166,10 @@ export function WorkoutLog({
               <strong>{summary.sets}</strong> sets
             </span>
             <span>
-              <strong>{summary.reps}</strong> reps
+              <strong>
+                {summary.reps || formatWorkoutTime(summary.timedSeconds)}
+              </strong>{" "}
+              {summary.reps ? "reps" : "timed activity"}
             </span>
           </div>
           <p className="muted">

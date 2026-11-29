@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Image, Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { localDate, newId } from "../../domain/meals";
 import { workoutStarters, starterRoutine } from "../../domain/workout-library";
@@ -24,6 +24,12 @@ import {
 } from "../../domain/workouts";
 import { DetailSheet, MobileFrame, SettingsRow } from "../MobileFrame";
 import { Button, Copy, Field, Notice } from "../ui";
+import {
+  StarterCard,
+  StarterPreview,
+  WorkoutSteps,
+  workoutArt,
+} from "./WorkoutVisuals";
 import { RoutineEditor } from "./RoutineEditor";
 import {
   DateLabel,
@@ -40,10 +46,15 @@ export function WorkoutPlanner() {
   const { data, run, saving, error, setError } = useWorkoutActions();
   const now = useWorkoutClock(30000);
   const today = localDate(now);
-  const tab = view === "history" || view === "routines" ? view : "week";
+  const tab = view === "history" || view === "week" ? view : "routines";
   function setTab(value: "week" | "routines" | "history") {
     router.setParams({ view: value });
   }
+  const starterLock = useRef(false);
+  const [starter, setStarter] = useState<{
+    index: number;
+    routine: WorkoutRoutine;
+  } | null>(null);
   const [selected, setSelected] = useState(today);
   const [editing, setEditing] = useState<WorkoutRoutine | null>(null);
   const [planning, setPlanning] = useState<{
@@ -92,19 +103,49 @@ export function WorkoutPlanner() {
       router.push("/workout-session");
     }
   }
+  async function saveStarter(start: boolean) {
+    if (!starter || starterLock.current) return;
+    starterLock.current = true;
+    try {
+      const routine = starter.routine;
+      if (
+        await run((previous) => {
+          const saved = saveRoutine(previous, routine);
+          return start ? startWorkout(saved, routine.id, today) : saved;
+        })
+      ) {
+        setStarter(null);
+        setTab("routines");
+        if (start) router.push("/workout-session");
+      }
+    } finally {
+      starterLock.current = false;
+    }
+  }
   const summary = review ? workoutSummary(review) : null;
   return (
     <MobileFrame
       bottomInset={false}
       header={
-        <WorkoutHeading
-          back={false}
-          title="Your workouts"
-          subtitle="A simple plan. A little progress, every week."
-        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <WorkoutHeading
+              back={false}
+              title="Your workouts"
+              subtitle="Pick a workout. Log what you do. See your progress."
+            />
+          </View>
+          <Image
+            source={workoutArt[0]}
+            resizeMode="contain"
+            accessible={false}
+            style={{ width: 72, height: 72, borderRadius: 16 }}
+          />
+        </View>
       }
       footer={
         <Button
+          secondary
           icon="add"
           disabled={saving}
           onPress={() => {
@@ -117,7 +158,7 @@ export function WorkoutPlanner() {
             setError("");
           }}
         >
-          Create a routine
+          Build my own workout
         </Button>
       }
     >
@@ -133,14 +174,15 @@ export function WorkoutPlanner() {
           </Button>
         </View>
       ) : null}
+      {tab === "routines" ? <WorkoutSteps /> : null}
       <View style={ws.tabs}>
-        {(["week", "routines", "history"] as const).map((value) => (
+        {(["routines", "week", "history"] as const).map((value) => (
           <View key={value} style={{ flex: 1 }}>
             <SmallButton selected={tab === value} onPress={() => setTab(value)}>
               {value === "week"
                 ? "My week"
                 : value === "routines"
-                  ? "Routines"
+                  ? "Workouts"
                   : "History"}
             </SmallButton>
           </View>
@@ -317,9 +359,12 @@ export function WorkoutPlanner() {
       ) : null}
       {tab === "routines" ? (
         <>
-          <Copy muted>
-            Choose a routine and start. Your previous logs stay as they were.
-          </Copy>
+          {data.routines.length ? (
+            <Text style={ws.name}>Your saved workouts</Text>
+          ) : null}
+          {data.routines.length ? (
+            <Copy muted>Tap Start workout to begin logging.</Copy>
+          ) : null}
           {data.routines.map((routine) => (
             <View key={routine.id} style={ws.card}>
               <Text style={ws.name}>{routine.name}</Text>
@@ -328,22 +373,31 @@ export function WorkoutPlanner() {
                 {routine.exercises.reduce((sum, e) => sum + e.sets.length, 0)}{" "}
                 sets · {routine.unit}
               </Copy>
+              <Text style={ws.muted}>
+                {routine.exercises.map((exercise) => exercise.name).join(" · ")}
+              </Text>
+              <Button
+                icon="play"
+                disabled={saving || !!data.active}
+                onPress={() => void begin(routine.id)}
+              >
+                Start workout
+              </Button>
+              {data.active ? (
+                <Copy muted>
+                  Resume or finish your current workout to start another.
+                </Copy>
+              ) : null}
               <View style={ws.wrap}>
-                <SmallButton
-                  disabled={saving || !!data.active}
-                  onPress={() => void begin(routine.id)}
-                >
-                  Start workout
-                </SmallButton>
                 <SmallButton
                   onPress={() => {
                     setRoutineMenu(routine);
                     setConfirm(null);
                     setError("");
                   }}
-                  label={`Edit or plan ${routine.name}`}
+                  label={`Edit or schedule ${routine.name}`}
                 >
-                  Edit / plan
+                  Edit or schedule
                 </SmallButton>
               </View>
             </View>
@@ -392,22 +446,25 @@ export function WorkoutPlanner() {
           ) : null}
         </>
       ) : null}
-      {tab !== "history" ? (
+      {tab === "routines" ? (
         <>
           <Text accessibilityRole="header" style={ws.name}>
-            Make a routine your own
+            Choose a workout to try
           </Text>
           <Copy muted>
-            Editable examples, with no required weights. Choose movements and
-            amounts that suit you.
+            Preview the exercises first. Start as-is or make it your own.
           </Copy>
-          {workoutStarters.map((starter, index) => (
-            <SettingsRow
-              key={starter.name}
-              title={starter.name}
-              detail={starter.detail}
-              icon={index < 2 ? "barbell-outline" : "walk-outline"}
-              onPress={() => openEditor(starterRoutine(index, data.unit))}
+          {workoutStarters.map((item, index) => (
+            <StarterCard
+              key={item.name}
+              index={index}
+              onPress={() => {
+                setError("");
+                setStarter({
+                  index,
+                  routine: starterRoutine(index, data.unit),
+                });
+              }}
             />
           ))}
         </>
@@ -417,6 +474,49 @@ export function WorkoutPlanner() {
         have no background sound or notifications.
       </Text>
 
+      <DetailSheet
+        title={starter?.routine.name ?? "Preview workout"}
+        visible={!!starter}
+        onClose={() => {
+          if (!saving) setStarter(null);
+        }}
+      >
+        {starter ? (
+          <>
+            <StarterPreview index={starter.index} routine={starter.routine} />
+            {error ? <Notice error>{error}</Notice> : null}
+            <Button
+              icon="play"
+              disabled={saving || !!data.active}
+              onPress={() => void saveStarter(true)}
+            >
+              Save & start workout
+            </Button>
+            {data.active ? (
+              <Copy muted>
+                Resume or finish your current workout before starting another.
+              </Copy>
+            ) : null}
+            <Button
+              secondary
+              disabled={saving}
+              onPress={() => {
+                const routine = starter.routine;
+                setStarter(null);
+                openEditor(routine);
+              }}
+            >
+              Customize first
+            </Button>
+            <SmallButton
+              disabled={saving}
+              onPress={() => void saveStarter(false)}
+            >
+              Save for later
+            </SmallButton>
+          </>
+        ) : null}
+      </DetailSheet>
       <DetailSheet
         title="Edit routine"
         visible={!!editing}
@@ -682,7 +782,7 @@ export function WorkoutPlanner() {
             <DateLabel date={review.date} />
             <Copy>
               {Math.round(review.durationSeconds / 60)} min · {summary.sets}{" "}
-              sets · {summary.reps} reps
+              sets{summary.reps ? ` · ${summary.reps} reps` : ""}
             </Copy>
             {summary.volume > 0 ? (
               <Copy muted>

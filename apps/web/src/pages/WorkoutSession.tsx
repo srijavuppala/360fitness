@@ -38,6 +38,7 @@ import {
   recordFingerprint,
   assertActiveUnchanged,
 } from "../lib/workout-records";
+import { WorkoutLoggingHelp } from "../components/workouts/WorkoutVisuals";
 import { Dialog, Notice, PageHeading } from "../components/ui";
 import {
   ExerciseFields,
@@ -237,7 +238,7 @@ function Session({
       <PageHeading
         eyebrow="ONE SET AT A TIME"
         title={draft.name}
-        subtitle="Adjust what you did, then check each completed set."
+        subtitle="Enter what you did. Tap Done after each set."
         action={
           <Link className="button secondary" to="/app/workouts">
             Back to workouts
@@ -270,6 +271,12 @@ function Session({
       ) : null}
       <div className="workout-session-grid">
         <div className="workout-session-exercises">
+          <WorkoutLoggingHelp
+            unit={draft.unit}
+            timedOnly={draft.exercises.every(
+              (exercise) => exercise.kind === "duration",
+            )}
+          />
           {draft.exercises.map((exercise) => {
             const previous = data.sessions.find((session) =>
               session.exercises.some(
@@ -397,7 +404,11 @@ function Session({
         </aside>
       </div>
       <div className="workout-session-actions">
-        <span className="muted">{summary.sets} sets logged</span>
+        <span className="muted">
+          {summary.sets
+            ? `${summary.sets} sets done`
+            : "Mark a set Done, then finish to save."}
+        </span>
         <button
           className="button secondary"
           disabled={disabled}
@@ -408,7 +419,7 @@ function Session({
         </button>
         <button
           className="button"
-          disabled={disabled}
+          disabled={disabled || summary.sets === 0}
           onClick={() => void review()}
         >
           <Check size={17} />
@@ -424,7 +435,8 @@ function Session({
           }}
         >
           <p>
-            {summary.sets} completed sets · {summary.reps} reps
+            {summary.sets} completed sets
+            {summary.reps ? ` · ${summary.reps} reps` : ""}
             {summary.timedSeconds
               ? ` · ${formatWorkoutTime(summary.timedSeconds)} timed activity`
               : ""}

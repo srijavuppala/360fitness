@@ -117,7 +117,7 @@ function Editor({
         ))}
       </View>
       <Copy muted>
-        Set up targets once. You can change the actual reps, load or time when
+        Set up targets once. You can change the actual reps, weight or time when
         you train.
       </Copy>
       {draft.exercises.map((exercise, index) => (

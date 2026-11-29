@@ -35,7 +35,7 @@ export default function Plan() {
             Build reusable workouts and fit them into your week.
           </p>
         </div>
-        <Link className="button secondary" to="/app/workouts">
+        <Link className="button secondary" to="/app/workouts?view=week">
           Plan workouts
         </Link>
       </section>

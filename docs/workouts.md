@@ -38,6 +38,16 @@ When existing Firebase configuration is enabled, workouts use owner-only `users/
 
 Existing Settings JSON export/restore includes workouts and accepts older meal-only backups. Web backups are not interchangeable with native app-state backups. Large cloud restores retain the existing 450-record operation limit; no history is silently truncated. The browser download event could not be captured in the automated session, so OS download/file-picker acceptance remains manual; JSON export/restore and cloud record round trips are covered by tests.
 
+## Visual guidance update
+
+The opening workout view now shows saved workouts and illustrated examples, with My week and History available as explicit tabs. A three-step Choose → Log sets → Finish guide explains the workflow. Four locally bundled 640 px JPEG illustrations (about 284 KiB total, shared between both apps) make home, gym, walking and mobility examples recognizable. Prompt provenance is in `apps/mobile/assets/workouts/README.md`.
+
+Selecting an example opens a short exercise preview. Save & start saves the reusable routine and starts its independent session in one existing serialized/transactional update; Customize first opens the full editor; Save for later keeps the routine without starting a timer. Existing in-progress workouts prevent a second start and display the reason. No records or schema were migrated.
+
+Logging uses the word Weight, visible Done controls and optional inline help with a labelled example. Timed-only workouts explain seconds with a 60-second example. Done indicates completion; it does not claim an unsaved correction is persisted. The finish button becomes available after a set is completed, with an instruction explaining this state. Native 320 px fields were tightened to leave more room for values.
+
+Acceptance: native image cards, preview, active-workout guard and expanded logging help were inspected at 390/320 px; the current native session was left unchanged. In the web guest test workspace, Mobility break preview → Save & start → two timed sets Done → Finish (two actual minutes) produced one additional completed session and one reusable routine. Existing week/history navigation remains available. Screenshots include `illustrated-choices-390.png`, `illustrated-preview-390.png`, `logging-help-390.png` and `set-controls-320.png` under mobile QA, plus the web illustrated choices.
+
 ## Verification
 
 - Full mobile suite: **112/112 passing**, independently run with `TZ=America/Chicago` and `TZ=UTC`; **17 workout tests** cover legacy restore, data validation, snapshots, duplicate completion/calendar retries, units, date boundaries, schedule actions, pause/rest/resume, repeat and summaries.

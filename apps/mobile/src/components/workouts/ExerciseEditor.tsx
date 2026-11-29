@@ -85,7 +85,8 @@ function NumberField({
           borderColor: error ? c.danger : c.border,
           borderRadius: 10,
           minHeight: 48,
-          padding: 10,
+          paddingVertical: 10,
+          paddingHorizontal: 6,
           fontSize: 16,
           color: c.text,
           backgroundColor: c.surface,
@@ -176,14 +177,14 @@ export function ExerciseEditor({
                 })
               }
             >
-              {kind === "strength" ? "Reps & load" : "Time"}
+              {kind === "strength" ? "Reps & weight" : "Time"}
             </SmallButton>
           ))}
         </View>
       ) : null}
       {exercise.sets.map((set, index) => (
         <View key={set.id} style={{ gap: 5 }}>
-          <View style={ws.row}>
+          <View style={[ws.row, { gap: 6 }]}>
             <Text style={[ws.label, { width: 18 }]}>{index + 1}</Text>
             {exercise.kind === "strength" ? (
               <>
@@ -197,8 +198,8 @@ export function ExerciseEditor({
                   onCommit={(value) => setField(set.id, "reps", value)}
                 />
                 <NumberField
-                  label={`${exercise.name || "Exercise"} load (${unit}) · set ${index + 1}`}
-                  shortLabel={`Load (${unit})`}
+                  label={`${exercise.name || "Exercise"} weight (${unit}) · set ${index + 1}`}
+                  shortLabel={`Weight ${unit}`}
                   value={set.weight}
                   disabled={disabled}
                   onCommit={(value) => setField(set.id, "weight", value)}
@@ -241,7 +242,13 @@ export function ExerciseEditor({
                 <Icon
                   name={set.completed ? "checkmark-circle" : "ellipse-outline"}
                   color={c.accent}
+                  size={20}
                 />
+                <Text
+                  style={{ fontSize: 10, color: c.accent, fontWeight: "600" }}
+                >
+                  Done
+                </Text>
               </Pressable>
             ) : null}
             <Pressable
@@ -269,9 +276,7 @@ export function ExerciseEditor({
         </View>
       ))}
       {exercise.kind === "strength" ? (
-        <Text style={ws.muted}>
-          Leave load blank for bodyweight or an unrecorded load.
-        </Text>
+        <Text style={ws.muted}>No weights? Leave Weight blank.</Text>
       ) : null}
       <View style={ws.wrap}>
         <SmallButton
@@ -367,7 +372,7 @@ export function AddExercise({
           disabled={disabled || adding || !name.trim()}
           onPress={() => void add("strength")}
         >
-          + Reps & load
+          + Reps & weight
         </SmallButton>
         <SmallButton
           disabled={disabled || adding || !name.trim()}

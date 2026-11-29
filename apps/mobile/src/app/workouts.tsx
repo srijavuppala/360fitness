@@ -8,7 +8,7 @@ export default function Workouts() {
       href={{
         pathname: "/(tabs)/training",
         params: {
-          view: view === "history" || view === "routines" ? view : "week",
+          view: view === "history" || view === "week" ? view : "routines",
         },
       }}
     />

@@ -84,7 +84,7 @@ export function ExerciseFields({
                 );
               }}
             >
-              <option value="strength">Reps & load</option>
+              <option value="strength">Reps & weight</option>
               <option value="duration">Duration</option>
             </select>
           </label>
@@ -108,7 +108,7 @@ export function ExerciseFields({
         {exercise.kind === "strength" ? (
           <>
             <span>Reps</span>
-            <span>Load ({unit})</span>
+            <span>Weight ({unit})</span>
           </>
         ) : (
           <span className="workout-time-label">Seconds</span>
@@ -143,7 +143,7 @@ export function ExerciseFields({
                 }
               />
               <input
-                aria-label={`${exercise.name} set ${index + 1} load (${unit})`}
+                aria-label={`${exercise.name} set ${index + 1} weight (${unit})`}
                 inputMode="decimal"
                 maxLength={12}
                 value={set.weight}
@@ -191,7 +191,8 @@ export function ExerciseFields({
               disabled={disabled}
               onClick={() => onCheck(set.id, !set.completed)}
             >
-              <Check size={19} />
+              <Check size={17} />
+              <span>Done</span>
             </button>
           ) : (
             <span />
@@ -260,9 +261,7 @@ export function ExerciseFields({
         )}
       </div>
       {exercise.kind === "strength" ? (
-        <p className="muted small-copy">
-          Blank load means bodyweight or a load you haven’t recorded.
-        </p>
+        <p className="muted small-copy">No weights? Leave Weight blank.</p>
       ) : null}
     </section>
   );
@@ -298,7 +297,7 @@ export function AddWorkoutExercise({
           }}
         >
           <Plus size={16} />
-          Reps & load
+          Reps & weight
         </button>
         <button
           type="button"

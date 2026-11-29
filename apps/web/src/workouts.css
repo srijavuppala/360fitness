@@ -703,3 +703,210 @@
     font-size: 12px;
   }
 }
+
+/* Illustrated entry points and a short, reusable logging guide. */
+.workout-first-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  padding: 20px;
+  margin: 0 0 24px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: #f1f4e9;
+}
+.workout-first-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.workout-first-steps li > span {
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+.workout-first-steps strong {
+  font-size: 14px;
+}
+.workout-first-steps p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 5px;
+  line-height: 1.5;
+}
+.workout-picture-card {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  align-items: stretch;
+  min-width: 0;
+}
+.workout-picture-card img {
+  width: 100%;
+  height: 185px;
+  object-fit: contain;
+  background: #fbf4e6;
+}
+.workout-picture-copy {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+}
+.workout-picture-copy strong {
+  font-size: 18px;
+}
+.workout-picture-copy .muted {
+  font-size: 13px;
+}
+.workout-picture-copy > span:last-child {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 650;
+  line-height: 1.5;
+}
+.workout-starter-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.workout-starter-preview > img {
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  background: #fbf4e6;
+  border-radius: 14px;
+}
+.workout-starter-preview p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.workout-starter-preview h3 {
+  font-size: 16px;
+}
+.workout-starter-preview ol {
+  list-style-position: inside;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 0;
+}
+.workout-starter-preview li {
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+.workout-starter-preview li span {
+  display: block;
+  font-size: 12px;
+  padding-top: 4px;
+}
+.workout-preview-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+.workout-logging-help {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  background: #f1f4e9;
+  border-radius: 16px;
+}
+.workout-logging-help > button {
+  min-height: 32px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+}
+.workout-logging-help p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 8px;
+}
+.workout-help-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.workout-example {
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff;
+}
+.workout-example > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.workout-example > div > span {
+  background: var(--cream);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.workout-example > div > span:last-child {
+  background: #e4edd6;
+  color: var(--green);
+}
+.workout-check {
+  flex-direction: column;
+  gap: 1px;
+  color: var(--green);
+}
+.workout-check > span {
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 11px;
+}
+.workout-check.checked {
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .workout-first-steps {
+    gap: 12px;
+    padding: 14px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workout-first-steps li {
+    align-items: center;
+  }
+  .workout-first-steps strong {
+    font-size: 13px;
+  }
+  .workout-first-steps p {
+    display: none;
+  }
+  .workout-starter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workout-picture-card {
+    flex-direction: row;
+    align-items: center;
+  }
+  .workout-picture-card img {
+    width: 112px;
+    height: 128px;
+    flex: 0 0 112px;
+  }
+  .workout-picture-copy {
+    padding: 13px;
+    gap: 6px;
+  }
+  .workout-picture-copy strong {
+    font-size: 16px;
+  }
+}
