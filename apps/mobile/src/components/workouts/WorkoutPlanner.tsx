@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { localDate, newId } from "../../domain/meals";
 import { workoutStarters, starterRoutine } from "../../domain/workout-library";
@@ -24,13 +24,11 @@ import {
   type WorkoutSession,
 } from "../../domain/workouts";
 import { DetailSheet, MobileFrame, SettingsRow } from "../MobileFrame";
-import { Button, Copy, Field, Notice } from "../ui";
-import {
-  StarterCard,
-  StarterPreview,
-  WorkoutSteps,
-  workoutArt,
-} from "./WorkoutVisuals";
+import { Button, Copy, Field, Icon, Notice, type IconName } from "../ui";
+import { StarterCard, StarterPreview, WorkoutSteps } from "./WorkoutVisuals";
+import { CoachToday } from "./CoachToday";
+import { BodyRecovery, WeeklyTargets, WorkoutLog } from "./CoachInsights";
+import { WorkoutCloud } from "../WorkoutCloud";
 import { RoutineEditor } from "./RoutineEditor";
 import {
   DateLabel,
@@ -42,13 +40,34 @@ import {
 } from "./shared";
 import { colors as c } from "../../theme";
 
+const views = [
+  { id: "today", label: "Today", icon: "flash-outline" },
+  { id: "body", label: "Body", icon: "body-outline" },
+  { id: "targets", label: "Targets", icon: "locate-outline" },
+  { id: "log", label: "Log", icon: "calendar-outline" },
+  { id: "routines", label: "Routines", icon: "list-outline" },
+  { id: "week", label: "My week", icon: "calendar-clear-outline" },
+] as const satisfies readonly { id: string; label: string; icon: IconName }[];
+type View_ = (typeof views)[number]["id"];
+export function workoutView(value: string | undefined): View_ {
+  if (value === "history") return "log";
+  return views.some((v) => v.id === value) ? (value as View_) : "today";
+}
+
 export function WorkoutPlanner() {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const { data, run, saving, error, setError } = useWorkoutActions();
   const now = useWorkoutClock(30000);
   const today = localDate(now);
-  const tab = view === "history" || view === "week" ? view : "routines";
-  function setTab(value: "week" | "routines" | "history") {
+  const tab = workoutView(view);
+  const tabBar = useRef<ScrollView>(null);
+  const tabX = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const x = tabX.current[tab];
+    if (x !== undefined)
+      tabBar.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
+  }, [tab]);
+  function setTab(value: View_) {
     router.setParams({ view: value });
   }
   const starterLock = useRef(false);
@@ -71,17 +90,23 @@ export function WorkoutPlanner() {
   >(null);
   const [routineMenu, setRoutineMenu] = useState<WorkoutRoutine | null>(null);
   const [historyLimit, setHistoryLimit] = useState(10);
-  const days = workoutWeek(selected);
-  const weeklySessions = data.sessions.filter((session) =>
-    days.includes(session.date),
+  const days = useMemo(() => workoutWeek(selected), [selected]);
+  const weeklySessions = useMemo(
+    () => data.sessions.filter((session) => days.includes(session.date)),
+    [data.sessions, days],
   );
   const daySlots = data.schedule.filter((item) => item.date === selected);
   const daySessions = data.sessions.filter(
     (session) => session.date === selected,
   );
-  const history = [...data.sessions].sort(
-    (a, b) =>
-      b.date.localeCompare(a.date) || b.finishedAt.localeCompare(a.finishedAt),
+  const history = useMemo(
+    () =>
+      [...data.sessions].sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) ||
+          b.finishedAt.localeCompare(a.finishedAt),
+      ),
+    [data.sessions],
   );
   function openEditor(routine: WorkoutRoutine) {
     setRoutineMenu(null);
@@ -128,43 +153,109 @@ export function WorkoutPlanner() {
     <MobileFrame
       bottomInset={false}
       header={
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <WorkoutHeading
-              back={false}
-              title="Your workouts"
-              subtitle="Pick a workout. Log what you do. See your progress."
-            />
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <WorkoutHeading back={false} title="Workouts" />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Goals and progress"
+              onPress={() => router.push("/fitness-progress")}
+              style={ws.iconButton}
+            >
+              <Icon name="trophy-outline" color={c.accent} />
+            </Pressable>
           </View>
-          <Image
-            source={workoutArt[0]}
-            resizeMode="contain"
-            accessible={false}
-            style={{ width: 72, height: 72, borderRadius: 16 }}
-          />
+          <ScrollView
+            ref={tabBar}
+            onContentSizeChange={() => {
+              // Web measures chips after mount; scroll once sizes are known.
+              const x = tabX.current[tab];
+              if (x !== undefined && x > 200)
+                tabBar.current?.scrollTo({ x: x - 16, animated: false });
+            }}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8 }}
+            accessibilityRole="tablist"
+          >
+            {views.map((item) => {
+              const selected = tab === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="tab"
+                  accessibilityLabel={item.label}
+                  accessibilityState={{ selected }}
+                  aria-selected={selected}
+                  onLayout={(event) => {
+                    tabX.current[item.id] = event.nativeEvent.layout.x;
+                    if (selected && event.nativeEvent.layout.x > 200)
+                      tabBar.current?.scrollTo({
+                        x: event.nativeEvent.layout.x - 16,
+                        animated: false,
+                      });
+                  }}
+                  onPress={() => setTab(item.id)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: 40,
+                    paddingHorizontal: 14,
+                    borderRadius: 20,
+                    backgroundColor: selected ? c.accent : c.surface,
+                    borderWidth: 1,
+                    borderColor: selected ? c.accent : c.border,
+                  }}
+                >
+                  <Icon
+                    name={item.icon}
+                    size={17}
+                    color={selected ? c.onAccent : c.accent}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: selected ? c.onAccent : c.text,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
       }
       footer={
-        <Button
-          secondary
-          icon="add"
-          disabled={saving}
-          onPress={() => {
-            setEditing({
-              id: newId(),
-              name: "",
-              unit: data.unit,
-              exercises: [],
-            });
-            setError("");
-          }}
-        >
-          Build my own workout
-        </Button>
+        tab !== "routines" ? undefined : (
+          <Button
+            secondary
+            icon="add"
+            disabled={saving}
+            onPress={() => {
+              setEditing({
+                id: newId(),
+                name: "",
+                unit: data.unit,
+                exercises: [],
+              });
+              setError("");
+            }}
+          >
+            Build my own workout
+          </Button>
+        )
       }
     >
-      {error ? <Notice error>{error}</Notice> : null}
-      {data.active ? (
+      {error && tab !== "today" ? <Notice error>{error}</Notice> : null}
+      {tab === "today" ? <CoachToday /> : null}
+      {tab === "body" ? <BodyRecovery data={data} /> : null}
+      {tab === "targets" ? <WeeklyTargets data={data} /> : null}
+      {data.active && tab !== "today" ? (
         <View style={ws.banner}>
           <Text style={ws.name}>Your workout is waiting</Text>
           <Copy muted>
@@ -176,22 +267,6 @@ export function WorkoutPlanner() {
         </View>
       ) : null}
       {tab === "routines" ? <WorkoutSteps /> : null}
-      <SmallButton onPress={() => router.push("/fitness-progress")}>
-        Goals & progress
-      </SmallButton>
-      <View style={ws.tabs}>
-        {(["routines", "week", "history"] as const).map((value) => (
-          <View key={value} style={{ flex: 1 }}>
-            <SmallButton selected={tab === value} onPress={() => setTab(value)}>
-              {value === "week"
-                ? "My week"
-                : value === "routines"
-                  ? "Workouts"
-                  : "History"}
-            </SmallButton>
-          </View>
-        ))}
-      </View>
       {tab === "week" ? (
         <>
           <View style={ws.card}>
@@ -415,8 +490,18 @@ export function WorkoutPlanner() {
           ) : null}
         </>
       ) : null}
-      {tab === "history" ? (
+      {tab === "log" ? (
         <>
+          <WorkoutLog
+            data={data}
+            onOpenSession={(session) => {
+              setConfirm(null);
+              setReview(session);
+            }}
+          />
+          <Text accessibilityRole="header" style={ws.name}>
+            Past workouts
+          </Text>
           <Copy muted>
             {data.sessions.length} completed workouts. Only checked sets count
             toward your totals.
@@ -449,6 +534,13 @@ export function WorkoutPlanner() {
               Show more workouts
             </SmallButton>
           ) : null}
+          <View style={ws.card}>
+            <View style={ws.row}>
+              <Icon name="cloud-outline" color={c.accent} />
+              <Text style={ws.name}>Cloud backup</Text>
+            </View>
+            <WorkoutCloud />
+          </View>
         </>
       ) : null}
       {tab === "routines" ? (

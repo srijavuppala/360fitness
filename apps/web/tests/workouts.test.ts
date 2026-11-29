@@ -196,3 +196,27 @@ test("stale session actions cannot discard or replace newer saved progress", () 
     ),
   );
 });
+
+test("coach settings and today's plan survive the cloud record round trip", async () => {
+  const { ensureTodayPlan, saveCoachSettings } =
+    await import("../../mobile/src/domain/workout-coach");
+  const workouts = ensureTodayPlan({
+    data: saveCoachSettings(emptyWorkouts(), {
+      equipment: "dumbbells",
+      minutes: 30,
+    }),
+    now,
+  })!;
+  const state = validateState({ ...emptyState(), workouts });
+  const restored = stateFromRecords(Object.values(recordMap(state)));
+  assert.deepEqual(restored.workouts?.coach, workouts.coach);
+  // A settings change is a meta-record change the cloud transaction will write.
+  const changed = changedRecords(
+    state,
+    validateState({
+      ...state,
+      workouts: saveCoachSettings(workouts, { daysPerWeek: 5 }),
+    }),
+  );
+  assert.ok(changed.some((c: { key: string }) => c.key === "workout-meta"));
+});

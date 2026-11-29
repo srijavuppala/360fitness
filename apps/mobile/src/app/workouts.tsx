@@ -1,4 +1,5 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
+import { workoutView } from "../components/workouts/WorkoutPlanner";
 
 /** Keep links from the first workout release working inside the main tab shell. */
 export default function Workouts() {
@@ -8,7 +9,7 @@ export default function Workouts() {
       href={{
         pathname: "/(tabs)/training",
         params: {
-          view: view === "history" || view === "week" ? view : "routines",
+          view: workoutView(view),
         },
       }}
     />

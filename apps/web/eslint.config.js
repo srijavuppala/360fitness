@@ -17,4 +17,14 @@ export default tseslint.config(
     },
   },
   { files: ["**/*.mjs", "*.js"], languageOptions: { globals: globals.node } },
+  {
+    // Node test scripts (e.g. tests/e2e/*.cjs) use CommonJS.
+    files: ["**/*.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      // page.evaluate callbacks run in the browser.
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
 );

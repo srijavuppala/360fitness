@@ -1061,3 +1061,246 @@
     flex-wrap: wrap;
   }
 }
+
+/* Workout coach (Today / Body / Targets) */
+.coach-today {
+  display: grid;
+  gap: 16px;
+}
+.coach-hero h2.coach-title {
+  font-size: 2rem;
+  font-style: italic;
+  margin: 4px 0;
+}
+.coach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.coach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.coach-chip:hover {
+  border-color: var(--green);
+}
+.coach-calibration {
+  background: #f7eedc;
+  border-radius: 18px;
+  padding: 16px 18px;
+}
+.coach-calibration p {
+  margin: 6px 0 0;
+}
+.coach-calibration strong {
+  color: #93603e;
+}
+.coach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.coach-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.coach-row h3 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+}
+.coach-row p {
+  margin: 0;
+}
+.coach-thumb {
+  flex: none;
+  width: 56px;
+  height: 68px;
+  border-radius: 14px;
+  background: #f1f4e9;
+  display: grid;
+  place-items: center;
+}
+.coach-reason {
+  font-size: 0.82rem;
+  color: var(--green);
+  margin-top: 3px !important;
+}
+.coach-reason.calibrating {
+  color: #93603e;
+}
+.coach-options {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.coach-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+}
+.coach-option.selected {
+  border-color: var(--green);
+  background: #eef4e2;
+}
+.coach-option:disabled {
+  opacity: 0.5;
+}
+.coach-best {
+  background: var(--green);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.coach-settings {
+  display: grid;
+  gap: 12px;
+}
+.coach-setting {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.coach-setting select {
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 0 10px;
+  background: var(--surface);
+}
+.coach-cue {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  background: var(--cream);
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.coach-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.coach-figures {
+  justify-content: center;
+}
+.coach-bars {
+  display: grid;
+  gap: 12px;
+}
+.coach-track {
+  height: 8px;
+  border-radius: 4px;
+  background: #edf0e5;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.coach-track div {
+  height: 100%;
+  border-radius: 4px;
+}
+.coach-ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.coach-ring svg {
+  position: absolute;
+  inset: 0;
+}
+.coach-ring-label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.coach-center {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.coach-big {
+  font-size: 2.6rem;
+  font-style: italic;
+}
+.coach-history {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.coach-history > div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.coach-groups {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.coach-group summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.coach-group summary::-webkit-details-marker {
+  display: none;
+}
+.coach-muscle {
+  padding: 8px 0 0 64px;
+}
+.small-print {
+  font-size: 0.8rem;
+}
+.text-button.danger {
+  color: #ad4435;
+}
+@media (max-width: 760px) {
+  .coach-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .coach-hero h2.coach-title {
+    font-size: 1.6rem;
+  }
+}
+.workouts-page .workout-toolbar .segmented {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.workouts-page .workout-toolbar .segmented button {
+  flex: none;
+  white-space: nowrap;
+}

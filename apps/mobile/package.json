@@ -56,7 +56,8 @@
     "format:check": "prettier --check src tests *.json *.js README.md",
     "rules:generate": "tsx ../../scripts/profile-rules.ts",
     "rules:check": "tsx ../../scripts/profile-rules.ts --check",
-    "test:cloud": "tsx --test tests/integration/*.test.ts"
+    "test:cloud": "tsx --test tests/integration/*.test.ts",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/workouts.e2e.cjs"
   },
   "private": true,
   "overrides": {

@@ -286,6 +286,52 @@ describe('mobile meal prep backups', () => {
   });
 });
 
+describe('mobile workout backups (QA TC-B01..B08)', () => {
+  const payload = JSON.stringify({ version: 1, unit: 'kg', routines: [], schedule: [], sessions: [] });
+  const record = (revision = 1, extra = {}) => ({ schemaVersion: 1, revision, generation: 'w'.repeat(20), payload, updatedAt: serverTimestamp(), ...extra });
+  const verified = () => testEnv.authenticatedContext(ALICE, { email_verified: true }).firestore();
+  const ref = (db = verified()) => doc(db, 'mobileWorkouts', ALICE);
+  it('TC-B01 lets a verified owner create revision 1 and read it back', async () => {
+    await assertSucceeds(setDoc(ref(), record()));
+    await assertSucceeds(getDoc(ref()));
+  });
+  it('TC-B02 denies other accounts, anonymous and unverified owners', async () => {
+    await assertSucceeds(setDoc(ref(), record()));
+    for (const db of [bob, anonymous, alice]) {
+      await assertFails(getDoc(ref(db)));
+      await assertFails(setDoc(ref(db), record(2)));
+      await assertFails(deleteDoc(ref(db)));
+    }
+  });
+  it('TC-B03 denies unauthenticated access entirely', async () => {
+    const guest = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(ref(guest)));
+    await assertFails(setDoc(ref(guest), record()));
+  });
+  it('TC-B04 requires create at revision 1 and +1 increments afterwards', async () => {
+    await assertFails(setDoc(ref(), record(2)));
+    await assertSucceeds(setDoc(ref(), record()));
+    await assertFails(setDoc(ref(), record(1)));
+    await assertFails(setDoc(ref(), record(3)));
+    await assertSucceeds(setDoc(ref(), record(2)));
+  });
+  it('TC-B05 keeps the generation immutable across updates', async () => {
+    await assertSucceeds(setDoc(ref(), record()));
+    await assertFails(setDoc(ref(), record(2, { generation: 'x'.repeat(20) })));
+  });
+  it('TC-B06 rejects oversized or non-string payloads and empty payloads', async () => {
+    for (const p of ['x'.repeat(800001), '', { sessions: [] }, 42]) await assertFails(setDoc(ref(), record(1, { payload: p })));
+    await assertSucceeds(setDoc(ref(), record(1, { payload: 'x'.repeat(800000) })));
+  });
+  it('TC-B07 rejects unknown fields, other schema versions, forged timestamps and bad generations', async () => {
+    for (const change of [{ extra: true }, { schemaVersion: 2 }, { updatedAt: new Date(0) }, { generation: 'short' }, { revision: 1.5 }]) await assertFails(setDoc(ref(), record(1, change)));
+  });
+  it('TC-B08 lets the verified owner delete their backup', async () => {
+    await assertSucceeds(setDoc(ref(), record()));
+    await assertSucceeds(deleteDoc(ref()));
+  });
+});
+
 describe('mobile health information backups', () => {
   const NOW = '2026-11-17T10:00:00.000Z';
   const health = (extra = {}) => ({ version: 1, consentGivenAt: NOW, updatedAt: NOW, ...extra });

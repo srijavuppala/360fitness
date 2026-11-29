@@ -324,6 +324,7 @@ export function recordMap(state: WebState): Record<string, unknown> {
         version: data.version,
         unit: data.unit,
         tracking: data.tracking,
+        coach: data.coach,
         revision: state.workoutRevision,
       },
     };
@@ -361,7 +362,7 @@ export function stateFromRecords(records: unknown[]): WebState {
         singletons.add(r.kind);
         const meta = r.value as Pick<
           WorkoutData,
-          "version" | "unit" | "tracking"
+          "version" | "unit" | "tracking" | "coach"
         > & {
           revision?: string;
         };
@@ -371,6 +372,7 @@ export function stateFromRecords(records: unknown[]): WebState {
           version: meta.version,
           unit: meta.unit,
           ...(meta.tracking !== undefined ? { tracking: meta.tracking } : {}),
+          ...(meta.coach !== undefined ? { coach: meta.coach } : {}),
         };
         break;
       }

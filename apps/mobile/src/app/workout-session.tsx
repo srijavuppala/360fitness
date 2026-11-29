@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { Redirect, router } from "expo-router";
 import { useApp } from "../data/store";
@@ -20,7 +20,17 @@ import {
   type WorkoutExercise,
 } from "../domain/workouts";
 import { DetailSheet, MobileFrame } from "../components/MobileFrame";
-import { Button, Copy, Field, Notice } from "../components/ui";
+import { Button, Copy, Field, Icon, Notice } from "../components/ui";
+import {
+  coachOf,
+  exerciseHistory,
+  lastPerformance,
+  sessionRecords,
+} from "../domain/workout-coach";
+import {
+  SessionGuidance,
+  type Hold,
+} from "../components/workouts/SessionGuidance";
 import {
   AddExercise,
   ExerciseEditor,
@@ -60,9 +70,14 @@ function Session() {
   const [removeId, setRemoveId] = useState("");
   const [duration, setDuration] = useState("");
   const [actualDate, setActualDate] = useState("");
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
+  const [hold, setHold] = useState<Hold | null>(null);
+  const history = useMemo(
+    () => exerciseHistory(data.sessions),
+    [data.sessions],
+  );
   const active = data.active;
   async function action(change: (data: WorkoutData) => WorkoutData) {
     if (working.current) return false;
@@ -87,6 +102,14 @@ function Session() {
           <Copy>
             Your completed sets and actual duration are saved on this device.
           </Copy>
+          {sessionRecords(data.sessions, finished).map((record) => (
+            <View key={record.name} style={[ws.row, { gap: 8 }]}>
+              <Icon name="trophy" color={c.accent} size={20} />
+              <Text style={[ws.name, { fontSize: 15 }]}>
+                New best: {record.name} · {record.reps} reps
+              </Text>
+            </View>
+          ))}
           <Button
             onPress={() =>
               router.replace({
@@ -120,6 +143,38 @@ function Session() {
     0,
   );
   const disabled = busy || saving;
+  const plan = coachOf(data).plan;
+  const notes = plan?.sessionId === active.id ? plan.notes : {};
+  async function stopHold() {
+    const current = hold;
+    if (!current) return;
+    const seconds = Math.max(
+      1,
+      Math.round((Date.now() - current.startedAt) / 1000),
+    );
+    if (
+      await action((previous) => {
+        const live = previous.active;
+        if (!live || live.id !== active!.id)
+          throw new Error("This workout is no longer active.");
+        const timed = updateActive(previous, {
+          ...live,
+          exercises: live.exercises.map((exercise) =>
+            exercise.id === current.exerciseId
+              ? {
+                  ...exercise,
+                  sets: exercise.sets.map((set) =>
+                    set.id === current.setId ? { ...set, seconds } : set,
+                  ),
+                }
+              : exercise,
+          ),
+        });
+        return completeSet(timed, current.exerciseId, current.setId, true);
+      })
+    )
+      setHold(null);
+  }
   function changeExercise(
     exerciseId: string,
     edit: (item: WorkoutExercise) => WorkoutExercise,
@@ -267,6 +322,28 @@ function Session() {
           exercise={exercise}
           unit={active.unit}
           disabled={disabled}
+          guidance={
+            <SessionGuidance
+              exercise={exercise}
+              last={
+                lastPerformance(history, exercise.name, active.unit)?.label ??
+                null
+              }
+              note={notes[exercise.id]?.reason ?? null}
+              hold={hold}
+              now={now}
+              disabled={disabled}
+              onStartHold={(setId) =>
+                setHold({
+                  exerciseId: exercise.id,
+                  setId,
+                  startedAt: Date.now(),
+                })
+              }
+              onStopHold={() => void stopHold()}
+              onCancelHold={() => setHold(null)}
+            />
+          }
           onChange={(edit) => changeExercise(exercise.id, edit)}
           onToggle={(setId, completed) =>
             void action((previous) =>
@@ -357,7 +434,7 @@ function Session() {
                 })
               ) {
                 setSheet(null);
-                setFinished(true);
+                setFinished(active.id);
               }
             })()
           }
