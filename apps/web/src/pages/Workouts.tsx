@@ -49,6 +49,11 @@ import {
   StarterPreview,
 } from "../components/workouts/WorkoutVisuals";
 import { WorkoutLog } from "../components/workouts/WorkoutLog";
+import {
+  WebBodyRecovery,
+  WebCoachToday,
+  WebWeeklyTargets,
+} from "../components/workouts/CoachViews";
 
 export default function Workouts() {
   const { data, run, busy, error, owner } = useWorkouts();
@@ -70,9 +75,11 @@ function WorkoutWorkspace({
 }: Pick<ReturnType<typeof useWorkouts>, "data" | "run" | "busy" | "error">) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const view = ["week", "history"].includes(params.get("view") ?? "")
+  const view = ["routines", "week", "history", "body", "targets"].includes(
+    params.get("view") ?? "",
+  )
     ? params.get("view")!
-    : "routines";
+    : "today";
   const now = useWorkoutTime(30000),
     today = localDate(now);
   const starterLock = useRef(false);
@@ -186,7 +193,10 @@ function WorkoutWorkspace({
       <div className="workout-toolbar">
         <div className="segmented" aria-label="Workout views">
           {[
-            ["routines", "Workouts"],
+            ["today", "Today"],
+            ["body", "Body"],
+            ["targets", "Targets"],
+            ["routines", "Routines"],
             ["week", "My week"],
             ["history", "History"],
           ].map(([key, label]) => (
@@ -194,7 +204,7 @@ function WorkoutWorkspace({
               key={key}
               aria-pressed={view === key}
               className={view === key ? "active" : ""}
-              onClick={() => setParams(key === "routines" ? {} : { view: key })}
+              onClick={() => setParams(key === "today" ? {} : { view: key })}
             >
               {label}
             </button>
@@ -207,6 +217,16 @@ function WorkoutWorkspace({
           {data.sessions.length === 1 ? "workout" : "workouts"} logged
         </span>
       </div>
+      {view === "today" ? (
+        <WebCoachToday
+          data={data}
+          run={run}
+          busy={busy}
+          onStarted={() => navigate("/app/workouts/session")}
+        />
+      ) : null}
+      {view === "body" ? <WebBodyRecovery data={data} /> : null}
+      {view === "targets" ? <WebWeeklyTargets data={data} /> : null}
       {view === "week" ? (
         <>
           <div className="workout-week-layout">

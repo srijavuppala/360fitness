@@ -1,4 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { newId } from "../../domain/meals";
 import {
@@ -113,7 +120,10 @@ export function ExerciseEditor({
   onToggle,
   disabled,
   planning = false,
+  guidance,
 }: {
+  /** Optional coaching content shown under the exercise name. */
+  guidance?: ReactNode;
   exercise: WorkoutExercise;
   unit: WeightUnit;
   onChange(
@@ -165,6 +175,7 @@ export function ExerciseEditor({
         <Text style={ws.name}>{exercise.name}</Text>
       )}
       <ExerciseFocus name={exercise.name} />
+      {guidance}
       {planning ? (
         <View style={ws.wrap}>
           {(["strength", "duration"] as const).map((kind) => (

@@ -1016,3 +1016,62 @@ export function profileBodyKg(answer: unknown): number | null {
   return kg >= 25 && kg <= 350 ? kg : null;
 }
 export type { Equipment };
+
+/* ------------------------- In-workout guidance ------------------------- */
+
+const shortDate = (date: string) =>
+  new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+function showLoad(kg: number, unit: WeightUnit) {
+  return String(Math.round(fromKg(kg, unit) * 10) / 10);
+}
+/** Compact set summary: "3 × 10 @ 20 kg", "10 @ 20 · 8 @ 22.5 kg" or "2 × 45 s". */
+export function formatPastSets(sets: readonly PastSet[], unit: WeightUnit) {
+  if (!sets.length) return "";
+  if (sets.every((s) => s.seconds !== null && s.reps === null)) {
+    const same = sets.every((s) => s.seconds === sets[0].seconds);
+    return same
+      ? `${sets.length} × ${sets[0].seconds} s`
+      : sets.map((s) => `${s.seconds} s`).join(" · ");
+  }
+  const key = (s: PastSet) =>
+    `${s.reps ?? 0}|${s.kg === null ? "" : showLoad(s.kg, unit)}`;
+  const part = (s: PastSet) =>
+    s.kg === null
+      ? `${s.reps ?? 0}`
+      : `${s.reps ?? 0} @ ${showLoad(s.kg, unit)}`;
+  const anyLoad = sets.some((s) => s.kg !== null);
+  const suffix = anyLoad ? ` ${unit}` : " reps";
+  if (sets.every((s) => key(s) === key(sets[0])))
+    return `${sets.length} × ${part(sets[0])}${suffix}`;
+  return `${sets.map(part).join(" · ")}${suffix}`;
+}
+/** Most recent completed performance of an exercise, formatted for display. */
+export function lastPerformance(
+  history: Map<string, PastExercise[]>,
+  name: string,
+  unit: WeightUnit,
+): { date: string; label: string } | null {
+  const last = history.get(normalizeExerciseName(name))?.[0];
+  return last
+    ? {
+        date: last.date,
+        label: `${shortDate(last.date)}: ${formatPastSets(last.sets, unit)}`,
+      }
+    : null;
+}
+
+/** Profile body weight, else the most recent weigh-in, else unknown. */
+export function coachBodyKg(
+  data: WorkoutData,
+  profileAnswer?: unknown,
+): number | null {
+  const profile = profileBodyKg(profileAnswer);
+  if (profile !== null) return profile;
+  const latest = [...(data.tracking?.weighIns ?? [])].sort((a, b) =>
+    b.date.localeCompare(a.date),
+  )[0];
+  return latest ? Math.round(latest.kg * 10) / 10 : null;
+}

@@ -9,10 +9,13 @@ import {
   findCatalogExercise,
 } from "../src/domain/exercise-catalog";
 import {
+  coachBodyKg,
   coachOf,
   defaultCoach,
   ensureTodayPlan,
   estimateMinutes,
+  formatPastSets,
+  lastPerformance,
   exerciseHistory,
   exerciseMuscles,
   generatePlan,
@@ -689,4 +692,90 @@ test("TC-D49 profile body weight accepts only 25–350 kg numeric strings", () =
   for (const bad of ["20", "400", "", "70kg", "-70", undefined, 70])
     assert.equal(profileBodyKg(bad), null);
   assert.equal(profileBodyKg("350"), 350);
+});
+
+/* ---------------- In-workout guidance ---------------- */
+test("TC-D50 identical sets collapse to 'N × reps @ load unit'", () => {
+  const sets = [1, 2, 3].map(() => ({ reps: 10, kg: 20, seconds: null }));
+  assert.equal(formatPastSets(sets, "kg"), "3 × 10 @ 20 kg");
+  assert.equal(formatPastSets(sets, "lb"), "3 × 10 @ 44.1 lb");
+});
+test("TC-D51 mixed sets list each set; bodyweight shows reps only", () => {
+  assert.equal(
+    formatPastSets(
+      [
+        { reps: 10, kg: 20, seconds: null },
+        { reps: 8, kg: 22.5, seconds: null },
+      ],
+      "kg",
+    ),
+    "10 @ 20 · 8 @ 22.5 kg",
+  );
+  assert.equal(
+    formatPastSets(
+      [
+        { reps: 12, kg: null, seconds: null },
+        { reps: 12, kg: null, seconds: null },
+      ],
+      "kg",
+    ),
+    "2 × 12 reps",
+  );
+});
+test("TC-D52 timed sets format in seconds", () => {
+  assert.equal(
+    formatPastSets(
+      [
+        { reps: null, kg: null, seconds: 45 },
+        { reps: null, kg: null, seconds: 45 },
+      ],
+      "kg",
+    ),
+    "2 × 45 s",
+  );
+  assert.equal(
+    formatPastSets(
+      [
+        { reps: null, kg: null, seconds: 30 },
+        { reps: null, kg: null, seconds: 40 },
+      ],
+      "kg",
+    ),
+    "30 s · 40 s",
+  );
+  assert.equal(formatPastSets([], "kg"), "");
+});
+test("TC-D53 last performance uses the newest completed sets, case-insensitively", () => {
+  const history = exerciseHistory([
+    session("2026-11-10", [{ name: "Goblet squat", sets: [[8, 16]] }]),
+    session("2026-11-24", [
+      {
+        name: "goblet SQUAT",
+        sets: [
+          [10, 18, false],
+          [10, 20],
+          [10, 20],
+        ],
+      },
+    ]),
+  ]);
+  const last = lastPerformance(history, "Goblet squat", "kg")!;
+  assert.equal(last.date, "2026-11-24");
+  assert.match(last.label, /: 2 × 10 @ 20 kg$/);
+  assert.equal(lastPerformance(history, "Plank", "kg"), null);
+});
+test("TC-D54 coach body weight prefers the profile, then the newest weigh-in", () => {
+  const withWeighIns = data([], {
+    tracking: {
+      version: 1,
+      goals: {},
+      weighIns: [
+        { date: "2026-11-01", kg: 80 },
+        { date: "2026-11-20", kg: 78.04 },
+      ],
+    },
+  });
+  assert.equal(coachBodyKg(withWeighIns, "70"), 70);
+  assert.equal(coachBodyKg(withWeighIns), 78);
+  assert.equal(coachBodyKg(data()), null);
 });

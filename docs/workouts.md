@@ -104,7 +104,10 @@ Added November 29, 2026 on native/Expo web. The Workouts tab now opens on **Toda
 - **Log** shows total workouts, weekly goal, a streak of weeks meeting the goal, lifted volume, milestones, a month calendar and best lifts (Epley estimated 1RM). The finish screen calls out new personal records; a first-ever lift is a baseline, not a record.
 - **Cloud backup**: verified users can back up/restore routines, calendar, history, goals and coach settings to `mobileWorkouts/{uid}` (revisioned transaction, 800 KB limit, owner-only rule). The in-progress session and today’s plan stay device-local; restore keeps them. **Deploy `firestore.rules` before using backup in production.**
 
-All coach logic is pure and shared, so the website can adopt it later. QA plan, defects found and results: [docs/qa/workout-coach-test-plan.md](qa/workout-coach-test-plan.md).
+- **During a workout** each exercise shows the last completed performance (“Last time · Nov 21: 3 × 12 @ 40 kg”), the coach’s reason when the session came from Today, and the form cue. Timed exercises get a hold timer: Start timer → Stop & log fills the measured seconds and checks the set; Cancel leaves it unchecked. The hold timer is screen-local (leaving the session cancels it) and uses the existing 1-second session clock, so it adds no disk writes.
+- **Website:** Workouts now opens on Today, with Body and Targets beside Routines, My week and History, using the same shared coach logic. Coach settings and today’s plan are stored in the existing `workout-meta` record, so they follow signed-in web users across devices. Without a profile body weight, starting estimates use the latest weigh-in.
+
+All coach logic is pure and shared by the app and the website. QA plan, defects found and results: [docs/qa/workout-coach-test-plan.md](qa/workout-coach-test-plan.md).
 
 ## Remaining checks and useful next improvements
 

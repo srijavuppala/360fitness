@@ -1,6 +1,6 @@
 /**
  * Builds a fictional, validated browser-preview state for E2E runs.
- * Usage: npx tsx tests/e2e/seed.ts [empty|history] > seed.json
+ * Usage: npx tsx tests/e2e/seed.ts [empty|history|routine] > seed.json
  */
 import {
   completeProfileAnswers,
@@ -60,8 +60,46 @@ const state: AppState = {
   },
   workouts: {
     ...emptyWorkouts(),
+    routines:
+      mode === "routine"
+        ? [
+            {
+              id: "seed-routine",
+              name: "Bench & plank",
+              unit: "kg",
+              exercises: [
+                {
+                  id: "seed-r-bench",
+                  name: "Barbell bench press",
+                  kind: "strength",
+                  restSeconds: 0,
+                  sets: [0, 1].map((j) => ({
+                    id: `seed-r-b${j}`,
+                    reps: 10,
+                    weight: 42.5,
+                    seconds: null,
+                    completed: false,
+                  })),
+                },
+                {
+                  id: "seed-r-plank",
+                  name: "Plank",
+                  kind: "duration",
+                  restSeconds: 0,
+                  sets: [0, 1].map((j) => ({
+                    id: `seed-r-p${j}`,
+                    reps: null,
+                    weight: null,
+                    seconds: 3,
+                    completed: false,
+                  })),
+                },
+              ],
+            },
+          ]
+        : [],
     sessions:
-      mode === "history"
+      mode === "history" || mode === "routine"
         ? [
             session(1, "Leg day", [
               ["Barbell back squat", 8, 60],

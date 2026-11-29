@@ -19,7 +19,7 @@ import {
   generatePlan,
   muscleRecovery,
   planStatus,
-  profileBodyKg,
+  coachBodyKg,
   rankFocuses,
   removePlanExercise,
   saveCoachSettings,
@@ -74,7 +74,7 @@ function prescription(exercise: WorkoutExercise, unit: string) {
 export function CoachToday() {
   const { state } = useApp();
   const { data, run, saving, error, setError } = useWorkoutActions();
-  const bodyKg = profileBodyKg(state.profile?.answers.currentWeightKg);
+  const bodyKg = coachBodyKg(data, state.profile?.answers.currentWeightKg);
   const coach = coachOf(data);
   const plan = coach.plan;
   const today = localDate();

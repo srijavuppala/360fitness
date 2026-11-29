@@ -351,3 +351,78 @@ test("TC-E22 the selected tab chip is scrolled into view", async () => {
   assert.ok(box && box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
   await done(page);
 });
+
+async function startSeedRoutine(page) {
+  await page.getByRole("button", { name: "Start workout" }).first().click();
+  await page.waitForURL(/workout-session/);
+}
+
+test("TC-E23 session shows last-time hints, first-time notice and form cues", async () => {
+  const page = await open("routine", "routines");
+  await startSeedRoutine(page);
+  await page.getByText(/Last time · .*: 3 × 12 @ 40 kg/).waitFor();
+  await page
+    .getByText("First time logging this — go by feel and adjust.")
+    .waitFor();
+  await page.getByText(/Feet planted, shoulder blades pinched/).waitFor();
+  await shot(page, "e23-session-guidance");
+  assert.deepEqual(page.errors, []);
+  await done(page);
+});
+
+test("TC-E24 hold timer logs the timed set with measured seconds", async () => {
+  const page = await open("routine", "routines");
+  await startSeedRoutine(page);
+  await page
+    .getByRole("button", { name: "Start timer for Plank set 1" })
+    .click();
+  await page.getByText("HOLDING · SET 1").waitFor();
+  await page.waitForTimeout(2300);
+  await page.getByText("Target reached — keep going or stop").waitFor();
+  await shot(page, "e24-hold-timer");
+  await page.getByRole("button", { name: "Stop and log Plank" }).click();
+  await page
+    .getByRole("button", { name: "Start timer for Plank set 2" })
+    .waitFor();
+  const plank = (await stored(page)).active.exercises.find(
+    (e) => e.name === "Plank",
+  );
+  assert.equal(plank.sets[0].completed, true);
+  assert.ok(
+    plank.sets[0].seconds >= 2 && plank.sets[0].seconds <= 10,
+    String(plank.sets[0].seconds),
+  );
+  assert.equal(plank.sets[1].completed, false);
+  await done(page);
+});
+
+test("TC-E25 cancelling the hold timer leaves the set unchecked", async () => {
+  const page = await open("routine", "routines");
+  await startSeedRoutine(page);
+  await page
+    .getByRole("button", { name: "Start timer for Plank set 1" })
+    .click();
+  await page.getByRole("button", { name: "Cancel hold timer" }).click();
+  await page
+    .getByRole("button", { name: "Start timer for Plank set 1" })
+    .waitFor();
+  const plank = (await stored(page)).active.exercises.find(
+    (e) => e.name === "Plank",
+  );
+  assert.ok(plank.sets.every((s) => !s.completed));
+  await done(page);
+});
+
+test("TC-E26 a coach session carries the coach's reason for each exercise", async () => {
+  const page = await open();
+  await exerciseNames(page);
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.waitForURL(/workout-session/);
+  // Today stays mounted (hidden) behind the session; match visible text only.
+  await page
+    .getByText(/Starting estimate|Bodyweight · find a pace/)
+    .locator("visible=true")
+    .first()
+    .waitFor();
+  await done(page);
+});
