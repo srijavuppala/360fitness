@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../lib/api";
@@ -64,7 +65,20 @@ export function SessionRow({
         </View>
       ) : (
         <>
-          {done ? (
+          {!done && log.refId ? (
+            <Button
+              label="Start"
+              icon="play"
+              small
+              onPress={() =>
+                router.push({
+                  pathname: "/session/[id]",
+                  params: { id: log.refId as string, logId: log.id },
+                })
+              }
+              accessibilityLabel={`Start ${log.title}`}
+            />
+          ) : done ? (
             <Button
               label="Undo"
               kind="ghost"

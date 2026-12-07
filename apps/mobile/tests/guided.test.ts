@@ -7,6 +7,8 @@ import {
   progressAt,
   REST_BETWEEN_EXERCISES,
   REST_BETWEEN_SETS,
+  estimateMinutes,
+  nextWork,
   stepSeconds,
 } from "../src/lib/guided";
 import { templates, totalSets } from "../src/lib/workouts";
@@ -57,5 +59,36 @@ describe("guided session", () => {
     assert.equal(clock(725), "12:05");
     assert.equal(minutesSpent(0, 20_000), 1);
     assert.equal(minutesSpent(0, 25 * 60_000), 25);
+  });
+
+  it("uses a move's own rest and note, and skips zero rests", () => {
+    const run = buildSteps(
+      [
+        { name: "Warm-up", sets: 1, seconds: 300 },
+        {
+          name: "Jog",
+          sets: 2,
+          seconds: 90,
+          rest: 60,
+          restNote: "Walk easy",
+        },
+        { name: "Cool-down", sets: 1, seconds: 300 },
+      ],
+      0,
+    );
+    assert.deepEqual(
+      run.map((s) => (s.kind === "work" ? s.name : `rest ${s.seconds}`)),
+      ["Warm-up", "Jog", "rest 60", "Jog", "Cool-down"],
+    );
+    const rest = run[2];
+    assert.ok(rest.kind === "rest" && rest.note === "Walk easy");
+    assert.equal(estimateMinutes(run), 14); // 300 + 90 + 60 + 90 + 300 seconds
+  });
+
+  it("finds what comes next", () => {
+    assert.equal(nextWork(steps, 0)?.name, "Squat");
+    assert.equal(nextWork(steps, 0)?.set, 2);
+    assert.equal(nextWork(steps, 2)?.name, "Plank");
+    assert.equal(nextWork(steps, 4), undefined);
   });
 });

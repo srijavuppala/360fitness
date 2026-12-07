@@ -157,13 +157,12 @@ export default function TrainScreen() {
           ))
         ) : (
           <Text style={s.muted}>
-            Rest day or room to move. Create a workout or schedule one below.
+            Nothing planned yet. Start a session now or schedule one below.
           </Text>
         )}
         <Button
-          label="Log a quick session"
-          icon="checkmark"
-          kind="secondary"
+          label="Start a session"
+          icon="play"
           onPress={() =>
             router.push({
               pathname: "/log-workout",
@@ -233,17 +232,23 @@ const s = StyleSheet.create({
   day: {
     flex: 1,
     alignItems: "center",
-    paddingVertical: 8,
-    borderRadius: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
-    gap: 2,
+    gap: 3,
   },
   dayName: { fontSize: 11, color: c.muted, fontWeight: "600" },
   dayNum: { fontSize: 16, color: c.text, fontWeight: "700" },
   dot: { width: 5, height: 5, borderRadius: 3 },
   muted: { color: c.muted, fontSize: 14, lineHeight: 20 },
   message: { color: c.primary, fontWeight: "600" },
-  section: { fontSize: 18, fontWeight: "800", color: c.text, marginTop: 8 },
+  section: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: c.text,
+    marginTop: 10,
+    letterSpacing: -0.3,
+  },
 });

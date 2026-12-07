@@ -37,8 +37,14 @@ export function MoveCard({
         <SessionRow key={log.id} log={log} onChanged={onChanged} />
       ))}
       <Button
-        label="Plan a workout"
-        icon="barbell-outline"
+        label="Start a workout"
+        icon="play"
+        onPress={() => router.push("/log-workout")}
+      />
+      <Button
+        label="See your week"
+        kind="ghost"
+        small
         onPress={() => router.navigate("/train")}
       />
     </Card>

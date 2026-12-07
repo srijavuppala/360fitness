@@ -2,6 +2,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityTile } from "../../components/ActivityTile";
+import { TimerRing } from "../../components/TimerRing";
 import {
   Button,
   Icon,
@@ -15,17 +17,19 @@ import {
   buildSteps,
   clock,
   minutesSpent,
+  nextWork,
   progressAt,
   stepSeconds,
 } from "../../lib/guided";
 import { ApiError } from "../../lib/http";
 import { useLoader } from "../../lib/useLoader";
-import { findTemplate, type WorkoutPlan } from "../../lib/workouts";
-import { colors as c } from "../../theme";
+import { activityOf, findTemplate, type WorkoutPlan } from "../../lib/workouts";
+import { colors as c, radius, shadow } from "../../theme";
 
 /** Guided workout: one set at a time, with a timer for rests and timed moves. */
 export default function GuidedSession() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; logId?: string }>();
+  const id = params.id;
   const template = findTemplate(id);
   const saved = useLoader(
     async () =>
@@ -43,7 +47,12 @@ export default function GuidedSession() {
       edges={["top", "bottom"]}
     >
       {plan ? (
-        <Session plan={plan} isTemplate={!!template} onClose={close} />
+        <Session
+          plan={plan}
+          isTemplate={!!template}
+          logId={params.logId}
+          onClose={close}
+        />
       ) : (
         <View style={s.page}>
           {saved.error ? (
@@ -63,13 +72,18 @@ export default function GuidedSession() {
 function Session({
   plan,
   isTemplate,
+  logId,
   onClose,
 }: {
   plan: WorkoutPlan;
   isTemplate: boolean;
+  logId?: string;
   onClose(): void;
 }) {
-  const steps = useMemo(() => buildSteps(plan.exercises), [plan]);
+  const steps = useMemo(
+    () => buildSteps(plan.exercises, plan.restBetween),
+    [plan],
+  );
   const [startedAt] = useState(() => Date.now());
   const [index, setIndex] = useState(0);
   const [left, setLeft] = useState<number | null>(stepSeconds(steps[0]));
@@ -104,6 +118,7 @@ function Session({
       <Finished
         plan={plan}
         isTemplate={isTemplate}
+        logId={logId}
         minutes={minutesSpent(startedAt, finishedAt)}
         sets={steps.slice(0, index + 1).filter((x) => x.kind === "work").length}
         totalSets={steps.filter((x) => x.kind === "work").length}
@@ -111,8 +126,14 @@ function Session({
       />
     );
 
-  const timed = left !== null;
+  const total = stepSeconds(step);
+  const timed = left !== null && total !== null;
+  const share = timed ? (left as number) / (total as number) : 1;
+  const isRest = step.kind === "rest";
+  const upNext = nextWork(steps, index);
   const exerciseCount = plan.exercises.length;
+  const lastStep = index === steps.length - 1;
+
   return (
     <>
       <ScrollView contentContainerStyle={s.page}>
@@ -124,84 +145,115 @@ function Session({
             hitSlop={8}
             style={s.end}
           >
-            <Icon name="close" size={20} color={c.primary} />
-            <Text style={s.endText}>End</Text>
+            <Icon name="close" size={18} color={c.text} />
           </Pressable>
-          <Text style={s.planName} numberOfLines={1}>
-            {plan.name}
-          </Text>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={s.planName} numberOfLines={1}>
+              {plan.name}
+            </Text>
+            <ProgressBar value={progressAt(steps, index)} />
+          </View>
+          <ActivityTile activity={activityOf(plan)} size={38} />
         </View>
-        <ProgressBar value={progressAt(steps, index)} />
 
-        {step.kind === "rest" ? (
-          <View style={[s.card, s.restCard]}>
-            <Text style={s.eyebrow}>REST</Text>
-            <Text style={s.big} accessibilityLiveRegion="polite">
-              {clock(left ?? 0)}
+        <View style={s.stage}>
+          <Text style={[s.eyebrow, isRest && { color: c.accent }]}>
+            {isRest
+              ? "REST"
+              : `MOVE ${step.exercise + 1} OF ${exerciseCount} · SET ${step.set} OF ${step.sets}`}
+          </Text>
+          <Text style={s.exName} accessibilityRole="header">
+            {isRest ? (step.note ?? "Breathe and sip some water") : step.name}
+          </Text>
+
+          <TimerRing share={share} color={isRest ? c.accent : c.primary}>
+            {timed ? (
+              <>
+                <Text style={s.big} accessibilityLiveRegion="polite">
+                  {clock(left ?? 0)}
+                </Text>
+                <Text style={s.unit}>
+                  {paused ? "Paused" : isRest ? "until next" : "left"}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={s.big}>
+                  {step.kind === "work" ? step.reps : ""}
+                </Text>
+                <Text style={s.unit}>reps</Text>
+              </>
+            )}
+          </TimerRing>
+
+          {!isRest && step.tip ? (
+            <View style={s.tipBox}>
+              <Icon name="bulb-outline" size={16} color={c.primary} />
+              <Text style={s.tip}>{step.tip}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {upNext ? (
+          <View style={s.next}>
+            <Text style={s.nextLabel}>UP NEXT</Text>
+            <Text style={s.nextName} numberOfLines={1}>
+              {isRest ? step.next : upNext.name}
+              {upNext.sets > 1 && !isRest
+                ? ` · set ${upNext.set} of ${upNext.sets}`
+                : ""}
             </Text>
-            <Text style={s.muted}>Breathe, sip some water.</Text>
-            <Text style={s.next}>Next: {step.next}</Text>
           </View>
-        ) : (
-          <View style={s.card}>
-            <Text style={s.eyebrow}>
-              EXERCISE {step.exercise + 1} OF {exerciseCount} · SET {step.set}{" "}
-              OF {step.sets}
-            </Text>
-            <Text style={s.exName} accessibilityRole="header">
-              {step.name}
-            </Text>
-            {step.muscle ? <Text style={s.muted}>{step.muscle}</Text> : null}
-            <Text style={s.big} accessibilityLiveRegion="polite">
-              {timed ? clock(left ?? 0) : `${step.reps} reps`}
-            </Text>
-            {step.tip ? <Text style={s.tip}>{step.tip}</Text> : null}
-          </View>
-        )}
+        ) : null}
       </ScrollView>
 
       <View style={s.footer}>
-        {step.kind === "rest" ? (
-          <Button
-            label="Skip rest"
-            icon="play-skip-forward"
-            onPress={() => goTo(index + 1)}
-          />
-        ) : timed ? (
-          <Button
-            label={paused ? "Resume" : "Pause"}
-            icon={paused ? "play" : "pause"}
-            onPress={() => setPaused((p) => !p)}
-          />
-        ) : (
-          <Button
-            label={index === steps.length - 1 ? "Finish workout" : "Done, next"}
-            icon="checkmark"
-            onPress={() => goTo(index + 1)}
-          />
-        )}
         <View style={s.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Previous step"
+            accessibilityState={{ disabled: index === 0 }}
+            disabled={index === 0}
+            onPress={() => goTo(index - 1)}
+            style={[s.round, index === 0 && { opacity: 0.4 }]}
+          >
+            <Icon name="play-skip-back" size={20} color={c.text} />
+          </Pressable>
           <View style={{ flex: 1 }}>
-            <Button
-              label="Back"
-              kind="ghost"
-              small
-              icon="chevron-back"
-              disabled={index === 0}
-              onPress={() => goTo(index - 1)}
-            />
-          </View>
-          {step.kind === "work" && timed ? (
-            <View style={{ flex: 1 }}>
+            {isRest ? (
               <Button
-                label="Done early"
-                kind="ghost"
-                small
+                label="Skip rest"
+                icon="play-skip-forward"
+                onPress={() => goTo(index + 1)}
+              />
+            ) : timed ? (
+              <Button
+                label={paused ? "Resume" : "Pause"}
+                icon={paused ? "play" : "pause"}
+                onPress={() => setPaused((p) => !p)}
+              />
+            ) : (
+              <Button
+                label={lastStep ? "Finish workout" : "Done, next"}
                 icon="checkmark"
                 onPress={() => goTo(index + 1)}
               />
-            </View>
-          ) : null}
+            )}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              lastStep ? "Finish workout" : "Skip to the next step"
+            }
+            onPress={() => goTo(index + 1)}
+            style={s.round}
+          >
+            <Icon
+              name={lastStep ? "flag" : "play-skip-forward"}
+              size={20}
+              color={c.text}
+            />
+          </Pressable>
         </View>
       </View>
     </>
@@ -211,6 +263,7 @@ function Session({
 function Finished({
   plan,
   isTemplate,
+  logId,
   minutes,
   sets,
   totalSets,
@@ -218,6 +271,7 @@ function Finished({
 }: {
   plan: WorkoutPlan;
   isTemplate: boolean;
+  logId?: string;
   minutes: number;
   sets: number;
   totalSets: number;
@@ -225,20 +279,26 @@ function Finished({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const full = sets >= totalSets;
 
-  const saveToToday = async () => {
+  const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api.addWorkoutLog({
-        date: today(),
-        title: plan.name,
-        minutes,
-        source: isTemplate ? "template" : "custom",
-        refId: plan.id,
-        status: "done",
-      });
-      router.replace("/train");
+      if (logId) {
+        // It was on the plan: tick that session off instead of adding another.
+        await api.updateWorkoutLog(logId, { status: "done", minutes });
+      } else {
+        await api.addWorkoutLog({
+          date: today(),
+          title: plan.name,
+          minutes,
+          source: isTemplate ? "template" : "custom",
+          refId: plan.id,
+          status: "done",
+        });
+      }
+      router.replace("/today");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't save it.");
       setBusy(false);
@@ -247,25 +307,32 @@ function Finished({
 
   return (
     <>
-      <ScrollView contentContainerStyle={s.page}>
-        <View style={[s.card, s.restCard]}>
-          <Icon name="trophy-outline" size={40} color={c.primary} />
-          <Text style={s.exName} accessibilityRole="header">
-            {sets >= totalSets
-              ? "Workout done. Nice work!"
-              : "Good effort today"}
+      <ScrollView contentContainerStyle={[s.page, { paddingTop: 48 }]}>
+        <View style={s.done}>
+          <View style={s.trophy}>
+            <Icon
+              name={full ? "trophy" : "ribbon"}
+              size={44}
+              color={c.onPrimary}
+            />
+          </View>
+          <Text style={s.doneTitle} accessibilityRole="header">
+            {full ? "Workout done. Nice work!" : "Good effort today"}
           </Text>
-          <Text style={s.muted}>
-            {plan.name} · {minutes} min · {sets} of {totalSets} sets
-          </Text>
+          <Text style={s.doneSub}>{plan.name}</Text>
+          <View style={s.stats}>
+            <Stat value={`${minutes}`} label="minutes" />
+            <Stat value={`${sets}/${totalSets}`} label="sets" />
+            <Stat value={`${plan.exercises.length}`} label="moves" />
+          </View>
         </View>
         {error ? <Notice>{error}</Notice> : null}
       </ScrollView>
       <View style={s.footer}>
         <Button
-          label="Save to today"
+          label={logId ? "Mark it done" : "Save to today"}
           icon="checkmark"
-          onPress={saveToToday}
+          onPress={save}
           busy={busy}
         />
         <Button label="Don’t save" kind="ghost" onPress={onClose} />
@@ -274,29 +341,37 @@ function Finished({
   );
 }
 
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={s.stat}>
+      <Text style={s.statValue}>{value}</Text>
+      <Text style={s.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   page: {
     padding: 20,
-    gap: 16,
-    paddingBottom: 40,
+    gap: 20,
+    paddingBottom: 32,
     maxWidth: 640,
     width: "100%",
     alignSelf: "center",
   },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  end: { flexDirection: "row", alignItems: "center", gap: 4 },
-  endText: { color: c.primary, fontWeight: "700", fontSize: 15 },
-  planName: { flex: 1, textAlign: "right", color: c.muted, fontSize: 14 },
-  card: {
+  end: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: c.surface,
-    borderRadius: 24,
     borderWidth: 1,
     borderColor: c.border,
-    padding: 24,
-    gap: 10,
-    alignItems: "center",
   },
-  restCard: { backgroundColor: c.sage, borderColor: c.sage },
+  planName: { color: c.muted, fontSize: 13, fontWeight: "700" },
+  stage: { alignItems: "center", gap: 14, paddingTop: 8 },
   eyebrow: {
     fontSize: 12,
     fontWeight: "800",
@@ -305,32 +380,99 @@ const s = StyleSheet.create({
     textAlign: "center",
   },
   exName: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: c.text,
+    textAlign: "center",
+    letterSpacing: -0.6,
+    marginBottom: 6,
+  },
+  big: {
+    fontSize: 60,
+    fontWeight: "800",
+    color: c.text,
+    letterSpacing: -1.5,
+    fontVariant: ["tabular-nums"],
+  },
+  unit: { fontSize: 14, color: c.muted, fontWeight: "700", marginTop: -4 },
+  tipBox: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "flex-start",
+    backgroundColor: c.sage,
+    borderRadius: radius.field,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    maxWidth: 420,
+  },
+  tip: { flex: 1, fontSize: 14, color: c.text, lineHeight: 20 },
+  next: {
+    backgroundColor: c.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: c.border,
+    padding: 14,
+    gap: 2,
+    boxShadow: shadow.card,
+  },
+  nextLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.1,
+    color: c.muted,
+  },
+  nextName: { fontSize: 16, fontWeight: "700", color: c.text },
+  footer: {
+    padding: 16,
+    gap: 8,
+    backgroundColor: c.surface,
+    boxShadow: "0px -6px 18px rgba(28, 40, 24, 0.06)",
+  },
+  row: { flexDirection: "row", gap: 12, alignItems: "center" },
+  round: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.surfaceAlt,
+  },
+  done: { alignItems: "center", gap: 10 },
+  trophy: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: c.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: shadow.button,
+    marginBottom: 8,
+  },
+  doneTitle: {
     fontSize: 26,
     fontWeight: "800",
     color: c.text,
     textAlign: "center",
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
   },
-  big: {
-    fontSize: 56,
+  doneSub: { fontSize: 15, color: c.muted },
+  stats: { flexDirection: "row", gap: 10, marginTop: 12, width: "100%" },
+  stat: {
+    flex: 1,
+    backgroundColor: c.surface,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: c.border,
+    paddingVertical: 14,
+    alignItems: "center",
+    gap: 2,
+    boxShadow: shadow.card,
+  },
+  statValue: {
+    fontSize: 22,
     fontWeight: "800",
-    color: c.primary,
+    color: c.text,
     fontVariant: ["tabular-nums"],
   },
-  muted: { fontSize: 15, color: c.muted, textAlign: "center" },
-  next: { fontSize: 15, color: c.text, fontWeight: "600", textAlign: "center" },
-  tip: {
-    fontSize: 14,
-    color: c.muted,
-    fontStyle: "italic",
-    textAlign: "center",
-  },
-  footer: {
-    padding: 16,
-    gap: 8,
-    borderTopWidth: 1,
-    borderTopColor: c.border,
-    backgroundColor: c.background,
-  },
-  row: { flexDirection: "row", gap: 8 },
+  statLabel: { fontSize: 12, color: c.muted, fontWeight: "700" },
 });

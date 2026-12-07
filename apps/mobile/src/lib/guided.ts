@@ -20,11 +20,20 @@ export type WorkStep = {
   tip?: string;
 };
 
-export type RestStep = { kind: "rest"; seconds: number; next: string };
+export type RestStep = {
+  kind: "rest";
+  seconds: number;
+  next: string;
+  /** What to do while resting, when the move says. */
+  note?: string;
+};
 
 export type SessionStep = WorkStep | RestStep;
 
-export function buildSteps(exercises: Exercise[]): SessionStep[] {
+export function buildSteps(
+  exercises: Exercise[],
+  restBetween: number = REST_BETWEEN_EXERCISES,
+): SessionStep[] {
   const steps: SessionStep[] = [];
   exercises.forEach((e, i) => {
     const sets = Math.max(1, e.sets);
@@ -43,12 +52,15 @@ export function buildSteps(exercises: Exercise[]): SessionStep[] {
       const lastSet = set === sets;
       const lastExercise = i === exercises.length - 1;
       if (lastSet && lastExercise) continue;
+      const seconds = lastSet ? restBetween : (e.rest ?? REST_BETWEEN_SETS);
+      if (seconds <= 0) continue;
       steps.push({
         kind: "rest",
-        seconds: lastSet ? REST_BETWEEN_EXERCISES : REST_BETWEEN_SETS,
+        seconds,
         next: lastSet
           ? exercises[i + 1].name
           : `${e.name}, set ${set + 1} of ${sets}`,
+        note: lastSet ? undefined : e.restNote,
       });
     }
   });
@@ -77,4 +89,28 @@ export function clock(seconds: number): string {
 /** Whole minutes spent, at least 1, for the workout log. */
 export function minutesSpent(startedAt: number, endedAt: number): number {
   return Math.max(1, Math.round((endedAt - startedAt) / 60000));
+}
+
+/** Seconds a rep set roughly takes, for time estimates. */
+export const SECONDS_PER_REP = 4;
+
+/** Rough length of a guided session in whole minutes. */
+export function estimateMinutes(steps: SessionStep[]): number {
+  const seconds = steps.reduce(
+    (sum, s) =>
+      sum +
+      (s.kind === "rest"
+        ? s.seconds
+        : (s.seconds ?? (s.reps ?? 10) * SECONDS_PER_REP)),
+    0,
+  );
+  return Math.max(1, Math.round(seconds / 60));
+}
+
+/** The next work step after `index`, for an "Up next" line. */
+export function nextWork(
+  steps: SessionStep[],
+  index: number,
+): WorkStep | undefined {
+  return steps.slice(index + 1).find((s): s is WorkStep => s.kind === "work");
 }

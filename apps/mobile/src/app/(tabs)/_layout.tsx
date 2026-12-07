@@ -4,14 +4,24 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "../../components/ui";
 import { useSession } from "../../lib/session";
-import { colors as c } from "../../theme";
+import { colors as c, shadow } from "../../theme";
 
-const tabs: { name: string; title: string; icon: IconName }[] = [
-  { name: "today", title: "Today", icon: "grid-outline" },
-  { name: "diary", title: "Diary", icon: "book-outline" },
-  { name: "meals", title: "Meals", icon: "calendar-outline" },
-  { name: "train", title: "Train", icon: "barbell-outline" },
-  { name: "more", title: "More", icon: "ellipsis-horizontal" },
+const tabs: { name: string; title: string; icon: IconName; on: IconName }[] = [
+  { name: "today", title: "Today", icon: "home-outline", on: "home" },
+  { name: "diary", title: "Diary", icon: "book-outline", on: "book" },
+  {
+    name: "meals",
+    title: "Meals",
+    icon: "restaurant-outline",
+    on: "restaurant",
+  },
+  { name: "train", title: "Train", icon: "barbell-outline", on: "barbell" },
+  {
+    name: "more",
+    title: "More",
+    icon: "person-circle-outline",
+    on: "person-circle",
+  },
 ];
 
 export default function TabLayout() {
@@ -28,12 +38,13 @@ export default function TabLayout() {
         tabBarInactiveTintColor: c.muted,
         tabBarStyle: {
           backgroundColor: c.surface,
-          borderTopColor: c.border,
-          height: 62 + bottom,
+          borderTopWidth: 0,
+          height: 64 + bottom,
           paddingTop: 8,
           paddingBottom: bottom,
+          boxShadow: shadow.raised,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
       }}
     >
       {tabs.map((t) => (
@@ -53,7 +64,11 @@ export default function TabLayout() {
                   backgroundColor: focused ? c.sage : "transparent",
                 }}
               >
-                <Icon name={t.icon} color={String(color)} size={20} />
+                <Icon
+                  name={focused ? t.on : t.icon}
+                  color={String(color)}
+                  size={21}
+                />
               </View>
             ),
           }}
