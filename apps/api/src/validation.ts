@@ -49,6 +49,15 @@ export const mealBody = z.object({
   proteinG: grams,
   carbsG: grams,
   fatG: grams,
+  /** Id of the common food it came from, when picked from the app's list. */
+  foodId: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9-]{1,40}$/, "Use a food id from the list")
+    .nullable()
+    .optional(),
+  /** Portions of that food, from a quarter to ten. */
+  servings: z.number().min(0.25).max(10).nullable().optional(),
 });
 export const mealPatch = mealBody.partial();
 

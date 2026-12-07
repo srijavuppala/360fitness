@@ -2,26 +2,31 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../lib/api";
+import { portionLabel, suggestionsFor } from "../lib/foods";
 import { ApiError } from "../lib/http";
 import {
   defaultMealType,
   mealTypeLabel,
   mealTypes,
   parseWhole,
-  starterSuggestions,
   type MealType,
   type Suggestion,
 } from "../lib/nutrition";
 import { colors as c } from "../theme";
 import { Button, Chip, Field, Icon, LinkText } from "./ui";
 
+const chipName = (sug: Suggestion) =>
+  sug.servings && sug.servings !== 1
+    ? `${sug.name} ×${portionLabel(sug.servings)}`
+    : sug.name;
+
 /**
- * Inline "+ Add food" panel. Pick the meal, then tap a recent food to log it
- * in one tap (with Undo), or type a meal and its calories.
+ * Inline "+ Add food" panel. Pick the meal, then tap a recent food (or, before
+ * there is any history, a common food for that meal) to log it in one tap
+ * with Undo, or type a meal and its calories.
  */
 export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
-  const [suggestions, setSuggestions] =
-    useState<Suggestion[]>(starterSuggestions);
+  const [history, setHistory] = useState<Suggestion[]>([]);
   const [mealType, setMealType] = useState<MealType>(defaultMealType());
   const [name, setName] = useState("");
   const [kcal, setKcal] = useState("");
@@ -41,16 +46,17 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
     api
       .recentFoods()
       .then((recent) => {
-        if (recent.length)
-          setSuggestions(
-            recent.map((r) => ({
-              name: r.name,
-              kcal: r.kcal,
-              proteinG: r.proteinG ?? undefined,
-              carbsG: r.carbsG ?? undefined,
-              fatG: r.fatG ?? undefined,
-            })),
-          );
+        setHistory(
+          recent.map((r) => ({
+            name: r.name,
+            kcal: r.kcal,
+            proteinG: r.proteinG ?? undefined,
+            carbsG: r.carbsG ?? undefined,
+            fatG: r.fatG ?? undefined,
+            foodId: r.foodId ?? null,
+            servings: r.servings ?? null,
+          })),
+        );
       })
       .catch(() => undefined);
   }, []);
@@ -68,8 +74,14 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
         proteinG: food.proteinG ?? null,
         carbsG: food.carbsG ?? null,
         fatG: food.fatG ?? null,
+        foodId: food.foodId ?? null,
+        servings: food.servings ?? null,
       });
-      setAdded({ id: meal.id, name: meal.name, meal: mealTypeLabel(mealType) });
+      setAdded({
+        id: meal.id,
+        name: chipName(food),
+        meal: mealTypeLabel(mealType),
+      });
       onAdded();
       return true;
     } catch (e) {
@@ -106,7 +118,18 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
     }
   };
 
-  const fromHistory = suggestions !== starterSuggestions;
+  const fromHistory = history.length > 0;
+  const suggestions: Suggestion[] = fromHistory
+    ? history
+    : suggestionsFor(mealType).map((f) => ({
+        name: f.name,
+        kcal: f.kcal,
+        proteinG: f.proteinG,
+        carbsG: f.carbsG,
+        fatG: f.fatG,
+        foodId: f.id,
+        servings: 1,
+      }));
 
   return (
     <View style={s.panel}>
@@ -121,15 +144,17 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
         ))}
       </View>
       <Text style={s.heading}>
-        {fromHistory ? "Eat it again? Tap to add" : "Ideas: tap to add"}
+        {fromHistory
+          ? "Eat it again? Tap to add"
+          : `Common for ${mealTypeLabel(mealType).toLowerCase()}: tap to add`}
       </Text>
       <View style={s.wrap}>
         {suggestions.map((sug) => (
           <Chip
             key={`${sug.name}-${sug.kcal}`}
-            label={`${sug.name} · ${sug.kcal}`}
+            label={`${chipName(sug)} · ${sug.kcal}`}
             onPress={() => void log(sug)}
-            accessibilityLabel={`Add ${sug.name}, ${sug.kcal} calories, to ${mealTypeLabel(mealType)}`}
+            accessibilityLabel={`Add ${chipName(sug)}, ${sug.kcal} calories, to ${mealTypeLabel(mealType)}`}
           />
         ))}
       </View>
@@ -184,7 +209,7 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
           Tip: tap the mic on your keyboard to say it instead.
         </Text>
         <LinkText
-          label="Add protein, carbs, fat"
+          label="Search all foods and portions"
           onPress={() =>
             router.push({
               pathname: "/add-food",

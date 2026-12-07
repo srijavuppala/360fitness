@@ -120,6 +120,20 @@ const publicUser = ({
   hasPassword: Boolean(pwHash),
 });
 
+/** The same checks the server makes on a meal, so the demo behaves alike. */
+function mealProblem(m: Partial<NewMeal>) {
+  const fields: Record<string, string> = {};
+  if (!m.name?.trim() || !(Number(m.kcal) >= 0) || Number(m.kcal) > 5000)
+    fields.name = "Add a name and calories";
+  if (m.servings != null && !(m.servings >= 0.25 && m.servings <= 10))
+    fields.servings = "Pick a portion between ¼ and 10";
+  if (m.foodId != null && !/^[a-z0-9-]{1,40}$/.test(m.foodId))
+    fields.foodId = "Use a food id from the list";
+  return Object.keys(fields).length
+    ? fail(400, "Please check the highlighted fields.", fields)
+    : null;
+}
+
 const strip = <T extends { createdAt: string }>(row: T) => {
   const copy: Partial<T> = { ...row };
   delete copy.createdAt;
@@ -429,6 +443,8 @@ export const localApi = {
         proteinG: m.proteinG,
         carbsG: m.carbsG,
         fatG: m.fatG,
+        foodId: m.foodId ?? null,
+        servings: m.servings ?? null,
       });
       if (out.length === 8) break;
     }
@@ -437,12 +453,8 @@ export const localApi = {
 
   addMeal(body: NewMeal): Promise<Meal> {
     const { data } = me();
-    if (!body.name?.trim() || !(body.kcal >= 0))
-      return Promise.reject(
-        fail(400, "Please check the highlighted fields.", {
-          name: "Add a name and calories",
-        }),
-      );
+    const problem = mealProblem(body);
+    if (problem) return Promise.reject(problem);
     const meal = { ...body, id: id(), createdAt: new Date().toISOString() };
     data.meals.push(meal);
     save();
@@ -453,13 +465,8 @@ export const localApi = {
     const { data } = me();
     const meal = data.meals.find((m) => m.id === mealId);
     if (!meal) return Promise.reject(fail(404, "That meal was not found."));
-    const next = { ...meal, ...body };
-    if (!next.name?.trim() || !(next.kcal >= 0))
-      return Promise.reject(
-        fail(400, "Please check the highlighted fields.", {
-          name: "Add a name and calories",
-        }),
-      );
+    const problem = mealProblem({ ...meal, ...body });
+    if (problem) return Promise.reject(problem);
     Object.assign(meal, body);
     save();
     return done(strip(meal));

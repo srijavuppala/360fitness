@@ -132,3 +132,54 @@ test("demo mode: a logged meal can be edited, and only by its owner", async () =
   await assert.rejects(localApi.updateMeal(meal.id, { kcal: 1 }));
   setLocalToken(null);
 });
+
+test("demo mode remembers the common food and portion, like the server", async () => {
+  const { token } = await localApi.register({
+    name: "Priya",
+    email: "priya@example.com",
+    password: "made-up-pass",
+  });
+  setLocalToken(token);
+  const roti = await localApi.addMeal({
+    date: "2026-12-09",
+    mealType: "dinner",
+    name: "Roti",
+    kcal: 240,
+    proteinG: 6,
+    carbsG: 36,
+    fatG: 7.4,
+    foodId: "roti",
+    servings: 2,
+  });
+  assert.equal(roti.foodId, "roti");
+  assert.equal(roti.servings, 2);
+
+  const half = await localApi.updateMeal(roti.id, { servings: 1.5, kcal: 180 });
+  assert.equal(half.servings, 1.5);
+  assert.equal(half.foodId, "roti");
+  assert.equal((await localApi.summary("2026-12-09")).eaten.kcal, 180);
+
+  const recent = await localApi.recentFoods();
+  assert.equal(recent[0].foodId, "roti");
+  assert.equal(recent[0].servings, 1.5);
+
+  await assert.rejects(
+    async () =>
+      localApi.addMeal({
+        date: "2026-12-09",
+        mealType: "lunch",
+        name: "Dal",
+        kcal: 220,
+        proteinG: null,
+        carbsG: null,
+        fatG: null,
+        servings: 0,
+      }),
+    /check the highlighted fields/,
+  );
+  await assert.rejects(
+    async () => localApi.updateMeal(roti.id, { servings: 11 }),
+    /check the highlighted fields/,
+  );
+  assert.equal((await localApi.meals("2026-12-09"))[0].servings, 1.5);
+});

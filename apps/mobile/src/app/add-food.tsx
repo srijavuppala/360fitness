@@ -1,19 +1,43 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { Body, Button, Chip, Field, Notice, Sheet } from "../components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { FoodPicker, PortionChips } from "../components/FoodPicker";
+import {
+  Body,
+  Button,
+  Chip,
+  Field,
+  Icon,
+  Notice,
+  Sheet,
+} from "../components/ui";
 import { api } from "../lib/api";
 import { dayLabel, today } from "../lib/dates";
+import {
+  foodById,
+  foodCategories,
+  portionLabel,
+  scaleFood,
+  searchFoods,
+  suggestionsFor,
+  type Food,
+  type FoodCategory,
+} from "../lib/foods";
 import { ApiError } from "../lib/http";
 import {
   defaultMealType,
+  mealTypeLabel,
   mealTypes,
   parseGrams,
   parseWhole,
   type MealType,
 } from "../lib/nutrition";
+import type { RecentFood } from "../lib/types";
 import { useLoader } from "../lib/useLoader";
 import { colors as c } from "../theme";
+
+const portionName = (name: string, servings: number) =>
+  servings === 1 ? name : `${name} ×${portionLabel(servings)}`;
 
 export default function AddFood() {
   const params = useLocalSearchParams<{
@@ -30,18 +54,30 @@ export default function AddFood() {
     ? (params.mealType as MealType)
     : defaultMealType();
   const [mealType, setMealType] = useState<MealType>(initialType);
+
+  // Picking from the common foods list.
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<FoodCategory | null>(null);
+  const [picked, setPicked] = useState<Food | null>(null);
+  const [servings, setServings] = useState(1);
+
+  // Typing a food that isn't on the list (or editing one that was typed).
+  const [typing, setTyping] = useState(false);
   const [name, setName] = useState("");
   const [kcal, setKcal] = useState("");
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
+
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState<{ id: string; text: string } | null>(null);
   const recent = useLoader(() => api.recentFoods());
   const [loaded, setLoaded] = useState(!mealId);
 
-  // Editing: fill the form from the saved meal.
+  // Editing: open the saved meal. A meal picked from the list gets its
+  // portion chips back; a typed one gets the typed form.
   useEffect(() => {
     if (!mealId) return;
     api
@@ -53,6 +89,11 @@ export default function AddFood() {
           return;
         }
         setMealType(m.mealType);
+        const food = foodById(m.foodId);
+        if (food) {
+          setPicked(food);
+          setServings(m.servings ?? 1);
+        } else setTyping(true);
         setName(m.name);
         setKcal(String(m.kcal));
         setProtein(m.proteinG != null ? String(m.proteinG) : "");
@@ -65,18 +106,61 @@ export default function AddFood() {
       );
   }, [mealId, date]);
 
-  const addAgain = async (r: {
-    name: string;
-    kcal: number;
-    proteinG: number | null;
-    carbsG: number | null;
-    fatG: number | null;
-  }) => {
+  const { results, heading } = useMemo(() => {
+    if (!query.trim() && !category)
+      return {
+        results: suggestionsFor(mealType),
+        heading: `Popular for ${mealTypeLabel(mealType).toLowerCase()}`,
+      };
+    const found = searchFoods(query, category).slice(0, 25);
+    const label = foodCategories.find((x) => x.key === category)?.label;
+    return {
+      results: found,
+      heading: query.trim()
+        ? `${found.length ? "Matches" : "No matches"}${label ? ` in ${label}` : ""}`
+        : `${label} foods`,
+    };
+  }, [query, category, mealType]);
+
+  const pick = (food: Food | null) => {
+    setPicked(food);
+    setServings(1);
+    if (food) setTyping(false);
+  };
+
+  const typeInstead = (text: string) => {
+    setPicked(null);
+    setTyping(true);
+    if (text) setName(text);
+  };
+
+  /** Switches an edit to typed numbers, starting from the chosen portion. */
+  const editNumbers = (food: Food) => {
+    const m = scaleFood(food, servings);
+    setName(portionName(food.name, servings));
+    setKcal(String(m.kcal));
+    setProtein(String(m.proteinG));
+    setCarbs(String(m.carbsG));
+    setFat(String(m.fatG));
+    typeInstead("");
+  };
+
+  const addAgain = async (r: RecentFood) => {
     if (busy) return;
     setBusy(true);
     setFormError(null);
     try {
-      await api.addMeal({ date, mealType, ...r });
+      await api.addMeal({
+        date,
+        mealType,
+        name: r.name,
+        kcal: r.kcal,
+        proteinG: r.proteinG,
+        carbsG: r.carbsG,
+        fatG: r.fatG,
+        foodId: r.foodId ?? null,
+        servings: r.servings ?? null,
+      });
       router.back();
     } catch (e) {
       setFormError(e instanceof ApiError ? e.message : "Couldn't add it.");
@@ -84,7 +168,40 @@ export default function AddFood() {
     }
   };
 
-  const save = async () => {
+  /** Adds or saves the food picked from the list, at the chosen portion. */
+  const savePicked = async (food: Food) => {
+    setBusy(true);
+    setFormError(null);
+    const meal = {
+      date,
+      mealType,
+      ...scaleFood(food, servings),
+      foodId: food.id,
+      servings,
+    };
+    try {
+      if (mealId) {
+        await api.updateMeal(mealId, meal);
+        router.back();
+        return;
+      }
+      const saved = await api.addMeal(meal);
+      // Stay open so the next part of the meal is one tap away.
+      setAdded({
+        id: saved.id,
+        text: `Added ${portionName(food.name, servings)} to ${mealTypeLabel(mealType)} · ${saved.kcal} kcal.`,
+      });
+      setPicked(null);
+      setServings(1);
+      recent.reload();
+    } catch (e) {
+      setFormError(e instanceof ApiError ? e.message : "Couldn't save it.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveTyped = async () => {
     const calories = parseWhole(kcal);
     const grams = {
       proteinG: parseGrams(protein),
@@ -108,6 +225,9 @@ export default function AddFood() {
       proteinG: grams.proteinG as number | null,
       carbsG: grams.carbsG as number | null,
       fatG: grams.fatG as number | null,
+      // Typed numbers no longer follow a listed portion.
+      foodId: null,
+      servings: null,
     };
     try {
       if (mealId) await api.updateMeal(mealId, meal);
@@ -119,17 +239,48 @@ export default function AddFood() {
     }
   };
 
-  return (
-    <Sheet
-      title={mealId ? "Edit meal" : "Add food"}
-      footer={
-        <Button
-          label={mealId ? "Save changes" : "Add to diary"}
-          onPress={save}
-          busy={busy || !loaded}
-        />
+  const undo = async () => {
+    if (!added) return;
+    try {
+      await api.deleteMeal(added.id);
+      setAdded(null);
+      recent.reload();
+    } catch {
+      setFormError("Couldn't undo it. Remove it from your meals list.");
+    }
+  };
+
+  const close = () =>
+    router.canGoBack() ? router.back() : router.replace("/");
+
+  const footer = picked ? (
+    <Button
+      label={
+        mealId
+          ? "Save changes"
+          : `Add ${portionName(picked.name, servings)} · ${scaleFood(picked, servings).kcal} kcal`
       }
-    >
+      onPress={() => void savePicked(picked)}
+      busy={busy || !loaded}
+    />
+  ) : typing ? (
+    <Button
+      label={mealId ? "Save changes" : "Add to diary"}
+      onPress={saveTyped}
+      busy={busy || !loaded}
+    />
+  ) : (
+    <Button
+      label="Done"
+      kind={added ? "primary" : "secondary"}
+      onPress={close}
+    />
+  );
+
+  const editingListed = !!mealId && !!picked;
+
+  return (
+    <Sheet title={mealId ? "Edit meal" : "Add food"} footer={footer}>
       <Body muted>{dayLabel(date)}</Body>
       <View style={s.wrap}>
         {mealTypes.map((m) => (
@@ -141,67 +292,136 @@ export default function AddFood() {
           />
         ))}
       </View>
+
+      {added ? (
+        <View style={s.added} accessibilityLiveRegion="polite">
+          <Icon name="checkmark-circle" size={18} color={c.primary} />
+          <Text style={s.addedText}>{added.text} Add more, or tap Done.</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Undo the last food added"
+            hitSlop={8}
+            onPress={undo}
+          >
+            <Text style={s.undo}>Undo</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {editingListed ? (
+        <View style={s.editCard}>
+          <Text style={s.editName}>{picked.name}</Text>
+          <PortionChips
+            food={picked}
+            servings={servings}
+            onChange={setServings}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => editNumbers(picked)}
+            hitSlop={8}
+          >
+            <Text style={s.link}>Change the numbers yourself</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {!mealId && recent.data && recent.data.length ? (
         <View style={{ gap: 8 }}>
           <Text style={s.heading}>Eat it again? Tap to add</Text>
           <View style={s.wrap}>
-            {recent.data.map((r) => (
+            {recent.data.slice(0, 6).map((r) => (
               <Chip
                 key={`${r.name}-${r.kcal}`}
-                label={`${r.name} · ${r.kcal}`}
+                label={`${portionName(r.name, r.servings ?? 1)} · ${r.kcal}`}
                 accessibilityLabel={`Add ${r.name}, ${r.kcal} calories`}
                 onPress={() => void addAgain(r)}
               />
             ))}
           </View>
-          <Text style={s.heading}>Or add something new</Text>
         </View>
       ) : null}
-      <Field
-        label="What did you eat?"
-        placeholder="e.g. Grilled chicken salad"
-        value={name}
-        onChangeText={setName}
-        error={errors.name}
-        hint="Tip: tap the mic on your keyboard to say it."
-      />
-      <Field
-        label="Calories (kcal)"
-        placeholder="450"
-        value={kcal}
-        onChangeText={setKcal}
-        keyboardType="number-pad"
-        error={errors.kcal}
-      />
-      <Text style={s.heading}>Optional</Text>
-      <View style={s.row}>
-        <Field
-          label="Protein (g)"
-          value={protein}
-          onChangeText={setProtein}
-          keyboardType="decimal-pad"
-          error={errors.proteinG}
-          style={{ flex: 1 }}
+
+      {!mealId ? (
+        <FoodPicker
+          query={query}
+          onQuery={setQuery}
+          category={category}
+          onCategory={setCategory}
+          results={results}
+          heading={heading}
+          picked={picked}
+          servings={servings}
+          onPick={pick}
+          onServings={setServings}
+          onTypeInstead={typeInstead}
         />
-        <Field
-          label="Carbs (g)"
-          value={carbs}
-          onChangeText={setCarbs}
-          keyboardType="decimal-pad"
-          error={errors.carbsG}
-          style={{ flex: 1 }}
+      ) : null}
+
+      {!mealId && !typing && results.length ? (
+        <Button
+          label="Not on the list? Type it yourself"
+          kind="ghost"
+          icon="create-outline"
+          onPress={() => typeInstead(query.trim())}
         />
-        <Field
-          label="Fat (g)"
-          value={fat}
-          onChangeText={setFat}
-          keyboardType="decimal-pad"
-          error={errors.fatG}
-          style={{ flex: 1 }}
-        />
-      </View>
-      <Text style={s.hint}>Leave these blank if you don’t know them.</Text>
+      ) : null}
+
+      {typing ? (
+        <View style={{ gap: 12 }}>
+          <Field
+            label="What did you eat?"
+            placeholder="e.g. Grilled chicken salad"
+            value={name}
+            onChangeText={setName}
+            error={errors.name}
+            hint="Tip: tap the mic on your keyboard to say it."
+          />
+          <Field
+            label="Calories (kcal)"
+            placeholder="450"
+            value={kcal}
+            onChangeText={setKcal}
+            keyboardType="number-pad"
+            error={errors.kcal}
+          />
+          <Text style={s.heading}>Optional</Text>
+          <View style={s.row}>
+            <Field
+              label="Protein (g)"
+              value={protein}
+              onChangeText={setProtein}
+              keyboardType="decimal-pad"
+              error={errors.proteinG}
+              style={{ flex: 1 }}
+            />
+            <Field
+              label="Carbs (g)"
+              value={carbs}
+              onChangeText={setCarbs}
+              keyboardType="decimal-pad"
+              error={errors.carbsG}
+              style={{ flex: 1 }}
+            />
+            <Field
+              label="Fat (g)"
+              value={fat}
+              onChangeText={setFat}
+              keyboardType="decimal-pad"
+              error={errors.fatG}
+              style={{ flex: 1 }}
+            />
+          </View>
+          <Text style={s.hint}>Leave these blank if you don’t know them.</Text>
+        </View>
+      ) : null}
+
       {formError ? <Notice>{formError}</Notice> : null}
+      {!typing ? (
+        <Text style={s.hint}>
+          Calories are typical values for one portion. Home recipes vary.
+        </Text>
+      ) : null}
     </Sheet>
   );
 }
@@ -217,4 +437,25 @@ const s = StyleSheet.create({
     textTransform: "uppercase",
   },
   hint: { fontSize: 12, color: c.muted },
+  link: { fontSize: 14, fontWeight: "700", color: c.primary },
+  added: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: c.sage,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  addedText: { flex: 1, fontSize: 14, color: c.text },
+  undo: { fontSize: 14, fontWeight: "700", color: c.primary },
+  editCard: {
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: c.primary,
+    backgroundColor: c.surface,
+  },
+  editName: { fontSize: 17, fontWeight: "700", color: c.text },
 });

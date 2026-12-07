@@ -181,6 +181,83 @@ describe("goals, meals and summary", () => {
     assert.equal(after.body.length, 1);
   });
 
+  it("remembers which common food a meal came from and how many portions", async () => {
+    const token = await signUp("foods@example.com");
+    const date = "2026-12-09";
+    const roti = await call("POST", "/meals", {
+      token,
+      body: {
+        date,
+        mealType: "dinner",
+        name: "Roti",
+        kcal: 240,
+        proteinG: 6,
+        carbsG: 36,
+        fatG: 7.4,
+        foodId: "roti",
+        servings: 2,
+      },
+    });
+    assert.equal(roti.status, 201);
+    assert.equal(roti.body.foodId, "roti");
+    assert.equal(roti.body.servings, 2);
+
+    const typed = await call("POST", "/meals", {
+      token,
+      body: { date, mealType: "snack", name: "Mom's ladoo", kcal: 180 },
+    });
+    assert.equal(typed.body.foodId, null);
+    assert.equal(typed.body.servings, null);
+
+    const half = await call("PATCH", `/meals/${roti.body.id}`, {
+      token,
+      body: { servings: 1.5, kcal: 180 },
+    });
+    assert.equal(half.body.servings, 1.5);
+    assert.equal(half.body.kcal, 180);
+    assert.equal(half.body.foodId, "roti");
+
+    const recent = await call("GET", "/meals/recent", { token });
+    const again = recent.body.find((r: { name: string }) => r.name === "Roti");
+    assert.equal(again.foodId, "roti");
+    assert.equal(again.servings, 1.5);
+
+    const summary = await call("GET", `/summary?date=${date}`, { token });
+    assert.equal(summary.body.eaten.kcal, 360);
+
+    const cleared = await call("PATCH", `/meals/${roti.body.id}`, {
+      token,
+      body: { foodId: null, servings: null, name: "Roti (homemade)" },
+    });
+    assert.equal(cleared.body.foodId, null);
+    assert.equal(cleared.body.servings, null);
+    assert.equal(cleared.body.kcal, 180);
+  });
+
+  it("rejects odd portions and food ids", async () => {
+    const token = await signUp("portions@example.com");
+    const base = {
+      date: "2026-12-09",
+      mealType: "lunch",
+      name: "Dal",
+      kcal: 220,
+    };
+    for (const servings of [0, 0.1, 11]) {
+      const res = await call("POST", "/meals", {
+        token,
+        body: { ...base, foodId: "dal", servings },
+      });
+      assert.equal(res.status, 400, `servings ${servings}`);
+      assert.ok(res.body.fields.servings);
+    }
+    const badId = await call("POST", "/meals", {
+      token,
+      body: { ...base, foodId: "Dal; DROP TABLE meals" },
+    });
+    assert.equal(badId.status, 400);
+    assert.ok(badId.body.fields.foodId);
+  });
+
   it("rejects bad dates and meal types", async () => {
     const token = await signUp("bad@example.com");
     const res = await call("POST", "/meals", {
@@ -347,5 +424,47 @@ describe("weekOf", () => {
     });
     assert.equal(weekOf("2026-12-13").from, "2026-12-07");
     assert.equal(weekOf("2027-01-01").from, "2026-12-28");
+  });
+});
+
+describe("database upgrades", () => {
+  it("adds the food and portion columns to an older meals table", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { DatabaseSync } = await import("node:sqlite");
+    const dir = mkdtempSync(join(tmpdir(), "fitness360-"));
+    const file = join(dir, "old.db");
+    try {
+      const old = new DatabaseSync(file);
+      old.exec(`
+        CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+          password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+        CREATE TABLE meals (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          date TEXT NOT NULL, meal_type TEXT NOT NULL, name TEXT NOT NULL, kcal INTEGER NOT NULL,
+          protein_g REAL, carbs_g REAL, fat_g REAL, created_at TEXT NOT NULL);
+        INSERT INTO users VALUES ('u1', 'old@example.com', 'Old', 'x', '2026-01-01');
+        INSERT INTO meals VALUES ('m1', 'u1', '2026-01-01', 'lunch', 'Soup', 200, NULL, NULL, NULL, '2026-01-01');
+      `);
+      old.close();
+
+      const upgraded = openDb(file);
+      const cols = (
+        upgraded.prepare("PRAGMA table_info(meals)").all() as { name: string }[]
+      ).map((c) => c.name);
+      assert.ok(cols.includes("food_id"));
+      assert.ok(cols.includes("servings"));
+      const kept = upgraded.prepare("SELECT * FROM meals").get() as Record<
+        string,
+        unknown
+      >;
+      assert.equal(kept.name, "Soup");
+      assert.equal(kept.food_id, null);
+      upgraded.close();
+      // Opening again must not try to add the columns twice.
+      openDb(file).close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

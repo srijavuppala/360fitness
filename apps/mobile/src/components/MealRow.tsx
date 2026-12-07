@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../lib/api";
+import { portionLabel } from "../lib/foods";
 import { ApiError } from "../lib/http";
 import { mealTypeLabel } from "../lib/nutrition";
 import type { Meal } from "../lib/types";
@@ -51,7 +52,12 @@ export function MealRow({
         onPress={openEdit}
         style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && s.pressed]}
       >
-        <Text style={s.name}>{meal.name}</Text>
+        <Text style={s.name}>
+          {meal.name}
+          {meal.servings != null && meal.servings !== 1 ? (
+            <Text style={s.portion}> ×{portionLabel(meal.servings)}</Text>
+          ) : null}
+        </Text>
         <Text style={s.meta}>
           {[showType ? mealTypeLabel(meal.mealType) : null, ...macros]
             .filter(Boolean)
@@ -114,6 +120,7 @@ const s = StyleSheet.create({
   },
   name: { fontSize: 15, fontWeight: "600", color: c.text },
   meta: { fontSize: 12, color: c.muted },
+  portion: { fontSize: 14, fontWeight: "600", color: c.muted },
   kcal: { fontSize: 14, fontWeight: "700", color: c.text },
   trash: {
     width: 32,

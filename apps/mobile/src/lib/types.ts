@@ -29,12 +29,16 @@ export type Meal = {
   proteinG: number | null;
   carbsG: number | null;
   fatG: number | null;
+  /** The common food it was picked from, if any, so an edit can rescale it. */
+  foodId?: string | null;
+  /** How many portions of that food (1 = one serving as listed). */
+  servings?: number | null;
 };
 
 export type NewMeal = Omit<Meal, "id">;
 export type RecentFood = Pick<
   Meal,
-  "name" | "kcal" | "proteinG" | "carbsG" | "fatG"
+  "name" | "kcal" | "proteinG" | "carbsG" | "fatG" | "foodId" | "servings"
 >;
 
 export type SavedWorkout = {

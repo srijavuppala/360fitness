@@ -65,8 +65,9 @@ const toMeal = (r: Row) => ({
   proteinG: r.protein_g ?? null,
   carbsG: r.carbs_g ?? null,
   fatG: r.fat_g ?? null,
+  foodId: r.food_id ?? null,
+  servings: r.servings ?? null,
   createdAt: r.created_at,
-  hasPassword: true,
 });
 const toWorkout = (r: Row) => ({
   id: r.id,
@@ -88,7 +89,6 @@ const toLog = (r: Row) => ({
   status: r.status,
   doneAt: r.done_at ?? null,
   createdAt: r.created_at,
-  hasPassword: true,
 });
 
 /** Monday-to-Sunday week containing the given YYYY-MM-DD day. */
@@ -221,7 +221,8 @@ export function createApp(db: DB, options: AppOptions = {}) {
   const getGoals = (userId: string) =>
     toGoals(
       db.prepare("SELECT * FROM goals WHERE user_id = ?").get(userId) as
-        Row | undefined,
+        | Row
+        | undefined,
     );
 
   app.get("/goals", auth, (req, res) => {
@@ -265,7 +266,7 @@ export function createApp(db: DB, options: AppOptions = {}) {
   app.get("/meals/recent", auth, (req, res) => {
     const rows = db
       .prepare(
-        `SELECT name, kcal, protein_g, carbs_g, fat_g, MAX(created_at) AS last
+        `SELECT name, kcal, protein_g, carbs_g, fat_g, food_id, servings, MAX(created_at) AS last
          FROM meals WHERE user_id = ? GROUP BY lower(name), kcal ORDER BY last DESC LIMIT 8`,
       )
       .all(uid(req)) as Row[];
@@ -276,6 +277,8 @@ export function createApp(db: DB, options: AppOptions = {}) {
         proteinG: r.protein_g ?? null,
         carbsG: r.carbs_g ?? null,
         fatG: r.fat_g ?? null,
+        foodId: r.food_id ?? null,
+        servings: r.servings ?? null,
       })),
     );
   });
@@ -284,8 +287,8 @@ export function createApp(db: DB, options: AppOptions = {}) {
     const m = v.mealBody.parse(req.body);
     const id = randomUUID();
     db.prepare(
-      `INSERT INTO meals (id, user_id, date, meal_type, name, kcal, protein_g, carbs_g, fat_g, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO meals (id, user_id, date, meal_type, name, kcal, protein_g, carbs_g, fat_g, food_id, servings, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       uid(req),
@@ -296,6 +299,8 @@ export function createApp(db: DB, options: AppOptions = {}) {
       m.proteinG ?? null,
       m.carbsG ?? null,
       m.fatG ?? null,
+      m.foodId ?? null,
+      m.servings ?? null,
       now(),
     );
     res
@@ -318,7 +323,8 @@ export function createApp(db: DB, options: AppOptions = {}) {
     }
     const m = { ...toMeal(current), ...v.mealPatch.parse(req.body) };
     db.prepare(
-      `UPDATE meals SET date = ?, meal_type = ?, name = ?, kcal = ?, protein_g = ?, carbs_g = ?, fat_g = ?
+      `UPDATE meals SET date = ?, meal_type = ?, name = ?, kcal = ?, protein_g = ?, carbs_g = ?, fat_g = ?,
+         food_id = ?, servings = ?
        WHERE id = ? AND user_id = ?`,
     ).run(
       String(m.date),
@@ -328,6 +334,8 @@ export function createApp(db: DB, options: AppOptions = {}) {
       (m.proteinG as number | null) ?? null,
       (m.carbsG as number | null) ?? null,
       (m.fatG as number | null) ?? null,
+      (m.foodId as string | null) ?? null,
+      (m.servings as number | null) ?? null,
       String(current.id),
       uid(req),
     );

@@ -52,12 +52,7 @@ export type Suggestion = {
   proteinG?: number;
   carbsG?: number;
   fatG?: number;
+  /** Set when it comes from the common foods list. */
+  foodId?: string | null;
+  servings?: number | null;
 };
-
-/** Starter ideas from the Lovable layout. Calories are rough; macros stay unknown until the person adds them. */
-export const starterSuggestions: Suggestion[] = [
-  { name: "Chickpea & avocado bowl", kcal: 420 },
-  { name: "Homestyle dal & rice", kcal: 510 },
-  { name: "Greek yogurt & honey", kcal: 220 },
-  { name: "Protein shake", kcal: 180 },
-];

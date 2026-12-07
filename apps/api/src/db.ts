@@ -18,6 +18,15 @@ export function openDb(file: string): DB {
   return db;
 }
 
+/** Adds a column to a table that already exists, if it isn't there yet. */
+function addColumn(db: DB, table: string, column: string, type: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as {
+    name: string;
+  }[];
+  if (!cols.some((c) => c.name === column))
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+
 function migrate(db: DB) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -83,4 +92,7 @@ function migrate(db: DB) {
     );
     CREATE INDEX IF NOT EXISTS workout_logs_user_date ON workout_logs(user_id, date);
   `);
+  // Calorie intake: which common food a meal came from, and how many portions.
+  addColumn(db, "meals", "food_id", "TEXT");
+  addColumn(db, "meals", "servings", "REAL");
 }
