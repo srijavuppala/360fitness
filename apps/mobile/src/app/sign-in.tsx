@@ -16,7 +16,7 @@ import { useSession } from "../lib/session";
 import { colors as c } from "../theme";
 
 export default function SignIn() {
-  const { user, signIn, signUp, signInWithGoogle } = useSession();
+  const { user, signIn, signUp, signInWithGoogle, trySample } = useSession();
   const googleBox = useRef<View>(null);
   const showGoogle = Platform.OS === "web" && googleAllowedHere();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
@@ -156,6 +156,28 @@ export default function SignIn() {
                 }}
               />
             </View>
+            {trySample ? (
+              <View style={s.sample}>
+                <Button
+                  label="Look around with sample data"
+                  kind="secondary"
+                  onPress={async () => {
+                    setError(null);
+                    setBusy(true);
+                    try {
+                      await trySample();
+                    } catch {
+                      setError("The sample didn't open. Please try again.");
+                      setBusy(false);
+                    }
+                  }}
+                />
+                <Text style={s.sampleNote}>
+                  No sign-up. A made-up week of meals and workouts, kept on this
+                  device.
+                </Text>
+              </View>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -202,4 +224,12 @@ const s = StyleSheet.create({
   form: { gap: 14, marginTop: 10 },
   google: { minHeight: 44, alignItems: "center" },
   or: { textAlign: "center", color: c.muted, fontSize: 13 },
+  sample: {
+    gap: 8,
+    marginTop: 6,
+    paddingTop: 18,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
+  },
+  sampleNote: { textAlign: "center", color: c.muted, fontSize: 12 },
 });
