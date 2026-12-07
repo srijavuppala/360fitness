@@ -339,21 +339,28 @@ function score(food: Food, q: string): number {
     if (name === q) s = 100;
     else if (name.startsWith(q)) s = 80;
     else if (name.split(" ").some((w) => w.startsWith(q))) s = 60;
-    else if (name.includes(q)) s = 40;
+    // Inside a word only for longer searches, so "tea" doesn't find
+    // "steamed" but "berries" still finds "strawberries".
+    else if (q.length >= 5 && name.includes(q)) s = 40;
     if (s && alias) s -= 5;
     best = Math.max(best, s);
   });
   if (best || q.length < 4) return best;
   // Close spellings still count, so "chapathi", "panner" and "biriyani" work.
   const allowed = q.length >= 7 ? 2 : 1;
+  // A whole word spelled close beats the start of a longer word.
+  let near = 0;
   for (const name of names)
-    for (const word of [name, ...name.split(" ")])
+    for (const word of [name, ...name.split(" ")]) {
+      if (distance(word, q) <= allowed) return 25;
       if (
-        distance(word, q) <= allowed ||
-        (word.length > q.length && distance(word.slice(0, q.length), q) <= 1)
+        q.length >= 6 &&
+        word.length > q.length &&
+        distance(word.slice(0, q.length), q) <= 1
       )
-        return 20;
-  return 0;
+        near = 20;
+    }
+  return near;
 }
 
 /** Edit distance between two short strings (letters added, removed or swapped). */
@@ -385,10 +392,16 @@ export function searchFoods(
   const pool = category
     ? foods.filter((food) => food.category === category)
     : foods;
-  if (!q) return pool;
-  return pool
+  // Only symbols typed: nothing matches, so the "type it yourself" choice shows.
+  if (!q) return query.trim() ? [] : pool;
+  const scored = pool
     .map((food, i) => ({ food, i, s: score(food, q) }))
-    .filter((r) => r.s > 0)
+    .filter((r) => r.s > 0);
+  // Close spellings are a fallback: when a food really matches, near misses
+  // (like "chicken breast" for "bread") only get in the way.
+  const real = scored.some((r) => r.s >= 40);
+  return scored
+    .filter((r) => !real || r.s >= 40)
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .map((r) => r.food);
 }
@@ -463,16 +476,25 @@ const mealGroups: Record<MealType, FoodCategory[]> = {
 
 export type GoalPick = { food: Food; why: string };
 
-/** Share of a food's calories that come from protein. */
+/**
+ * Share of a food's calories that come from protein. A food needs at least
+ * 5 g of protein to count, so black coffee isn't "high protein".
+ */
 const proteinShare = (food: Food) =>
-  food.kcal > 0 ? (food.proteinG * 4) / food.kcal : 0;
+  food.kcal > 0 && food.proteinG >= 5 ? (food.proteinG * 4) / food.kcal : 0;
 
 /** A short reason a food suits the goal, shown under its name. */
-export function pickReason(food: Food, direction: Direction): string {
+export function pickReason(
+  food: Food,
+  direction: Direction,
+  kcalLeft = Infinity,
+): string {
   if (proteinShare(food) >= 0.3) return "High protein";
   if (food.kcal <= 100) return "Light";
   if (direction === "gain" && food.kcal >= 250) return "Energy rich";
-  return "Fits what’s left";
+  // Only say it fits when it really does, so the label never argues with
+  // the "puts you over" line shown after picking it.
+  return food.kcal <= kcalLeft ? "Fits what’s left" : "Lighter option";
 }
 
 /**
@@ -522,5 +544,5 @@ export function goalPicks(
     .filter((r): r is { food: Food; i: number; score: number } => !!r)
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .slice(0, count)
-    .map(({ food }) => ({ food, why: pickReason(food, direction) }));
+    .map(({ food }) => ({ food, why: pickReason(food, direction, kcalLeft) }));
 }

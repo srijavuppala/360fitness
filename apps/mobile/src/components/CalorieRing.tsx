@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { num } from "../lib/nutrition";
 import Svg, { Circle } from "react-native-svg";
 import { colors as c } from "../theme";
 
@@ -24,8 +25,8 @@ export function CalorieRing({
       accessible
       accessibilityLabel={
         over
-          ? `${-left} calories over your goal`
-          : `${left} calories left of ${goal}`
+          ? `${num(-left)} calories over your goal`
+          : `${num(left)} calories left of ${num(goal)}`
       }
     >
       <Svg width={size} height={size}>
@@ -51,7 +52,7 @@ export function CalorieRing({
         />
       </Svg>
       <View style={[StyleSheet.absoluteFill, s.center]}>
-        <Text style={s.value}>{Math.abs(left)}</Text>
+        <Text style={s.value}>{num(Math.abs(left))}</Text>
         <Text style={s.caption}>{over ? "kcal over" : "kcal left"}</Text>
       </View>
     </View>

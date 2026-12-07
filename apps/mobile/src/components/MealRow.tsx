@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../lib/api";
 import { portionLabel } from "../lib/foods";
 import { ApiError } from "../lib/http";
-import { mealTypeLabel } from "../lib/nutrition";
+import { mealTypeLabel, num } from "../lib/nutrition";
 import type { Meal } from "../lib/types";
 import { colors as c } from "../theme";
 import { Button, Icon } from "./ui";
@@ -84,7 +84,7 @@ export function MealRow({
         </View>
       ) : (
         <>
-          <Text style={s.kcal}>{meal.kcal} kcal</Text>
+          <Text style={s.kcal}>{num(meal.kcal)} kcal</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Edit ${meal.name}`}

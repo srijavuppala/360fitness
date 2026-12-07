@@ -1,4 +1,11 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   foodCategories,
   portionLabel,
@@ -7,7 +14,7 @@ import {
   type Food,
   type FoodCategory,
 } from "../lib/foods";
-import { afterText } from "../lib/nutrition";
+import { afterText, num } from "../lib/nutrition";
 import { colors as c } from "../theme";
 import { Chip, Field, Icon } from "./ui";
 
@@ -21,7 +28,7 @@ const portionWords = (n: number) =>
 /** "240 kcal · P 6g · C 36g · F 7.4g" for a number of portions. */
 export function portionSummary(food: Food, servings: number) {
   const m = scaleFood(food, servings);
-  return `${m.kcal} kcal · P ${m.proteinG}g · C ${m.carbsG}g · F ${m.fatG}g`;
+  return `${num(m.kcal)} kcal · P ${m.proteinG}g · C ${m.carbsG}g · F ${m.fatG}g`;
 }
 
 /** Portion chips for one food: ½, 1, 1½, 2, plus the saved amount if it's another. */
@@ -109,6 +116,30 @@ export function FoodPicker({
   /** Label of the first chip, which shows the starting list. */
   firstChip?: string;
 }) {
+  // A wide window means a mouse, and a sideways-scrolling row is hard to
+  // reach with one, so the chips wrap onto more lines there instead.
+  const wide = useWindowDimensions().width >= 600;
+  const chips = (
+    <>
+      <Chip
+        label={firstChip}
+        selected={category === null}
+        onPress={() => onCategory(null)}
+        accessibilityLabel={
+          firstChip === "Popular" ? "Popular foods" : firstChip
+        }
+      />
+      {foodCategories.map((cat) => (
+        <Chip
+          key={cat.key}
+          label={cat.label}
+          selected={category === cat.key}
+          onPress={() => onCategory(cat.key)}
+          accessibilityLabel={`${cat.label} foods`}
+        />
+      ))}
+    </>
+  );
   return (
     <View style={{ gap: 12 }}>
       <Field
@@ -121,30 +152,18 @@ export function FoodPicker({
         autoCapitalize="none"
         returnKeyType="search"
       />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={s.cats}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Chip
-          label={firstChip}
-          selected={category === null}
-          onPress={() => onCategory(null)}
-          accessibilityLabel={
-            firstChip === "Popular" ? "Popular foods" : firstChip
-          }
-        />
-        {foodCategories.map((cat) => (
-          <Chip
-            key={cat.key}
-            label={cat.label}
-            selected={category === cat.key}
-            onPress={() => onCategory(cat.key)}
-            accessibilityLabel={`${cat.label} foods`}
-          />
-        ))}
-      </ScrollView>
+      {wide ? (
+        <View style={s.catsWrap}>{chips}</View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.cats}
+          keyboardShouldPersistTaps="handled"
+        >
+          {chips}
+        </ScrollView>
+      )}
       <Text style={s.heading}>{heading}</Text>
       {results.length ? (
         <View style={s.list}>
@@ -209,6 +228,7 @@ export function FoodPicker({
 const s = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   cats: { gap: 8, paddingRight: 8 },
+  catsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   heading: {
     fontSize: 12,
     fontWeight: "700",

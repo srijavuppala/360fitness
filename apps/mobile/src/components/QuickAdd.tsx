@@ -99,6 +99,7 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
     const next: typeof errors = {};
     if (!name.trim()) next.name = "Add what you ate";
     if (calories === null) next.kcal = "Add calories as a number";
+    else if (calories > 5000) next.kcal = "One meal can be up to 5,000 kcal";
     setErrors(next);
     if (next.name || next.kcal) return;
     if (await log({ name, kcal: calories as number })) {

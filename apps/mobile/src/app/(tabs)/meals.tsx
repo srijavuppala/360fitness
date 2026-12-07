@@ -16,7 +16,7 @@ import {
 } from "../../components/ui";
 import { api } from "../../lib/api";
 import { today } from "../../lib/dates";
-import { leftText, mealBudget, mealTypes } from "../../lib/nutrition";
+import { leftText, mealBudget, mealTypes, num } from "../../lib/nutrition";
 import { useLoader } from "../../lib/useLoader";
 import { colors as c } from "../../theme";
 
@@ -34,8 +34,8 @@ export default function MealsScreen() {
       <Body muted>
         {data
           ? goal
-            ? `${total} kcal logged, ${leftText(goal - total, day === today() ? "today" : "that day")}.`
-            : `${total} kcal logged.`
+            ? `${num(total)} kcal logged, ${leftText(goal - total, day === today() ? "today" : "that day")}.`
+            : `${num(total)} kcal logged.`
           : " "}{" "}
         Add to any meal in a couple of taps.
       </Body>
@@ -83,13 +83,13 @@ export default function MealsScreen() {
                   <Text style={{ color: c.muted, fontSize: 13 }}>
                     {goal
                       ? budgetLine(kcal, mealBudget(goal, t.key), t.label)
-                      : `${kcal} kcal`}
+                      : `${num(kcal)} kcal`}
                   </Text>
                 </>
               ) : (
                 <Text style={{ color: c.muted, fontSize: 14 }}>
                   {goal
-                    ? `Nothing yet. About ${mealBudget(goal, t.key)} kcal fits your goal.`
+                    ? `Nothing yet. About ${num(mealBudget(goal, t.key))} kcal fits your goal.`
                     : "Nothing here yet."}
                 </Text>
               )}
@@ -106,6 +106,6 @@ function budgetLine(kcal: number, budget: number, label: string) {
   const meal = label.toLowerCase();
   const over = kcal - budget;
   return over > 0
-    ? `${kcal} kcal, about ${over} over the ${budget} planned for ${meal}`
-    : `${kcal} of about ${budget} kcal planned for ${meal}`;
+    ? `${num(kcal)} kcal, about ${num(over)} over the ${num(budget)} planned for ${meal}`
+    : `${num(kcal)} of about ${num(budget)} kcal planned for ${meal}`;
 }

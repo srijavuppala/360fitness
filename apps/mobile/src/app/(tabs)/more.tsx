@@ -16,6 +16,7 @@ import {
 import { api, DEMO_MODE } from "../../lib/api";
 import { ApiError } from "../../lib/http";
 import { useSession } from "../../lib/session";
+import { num } from "../../lib/nutrition";
 import { useLoader } from "../../lib/useLoader";
 import { colors as c } from "../../theme";
 
@@ -105,7 +106,7 @@ export default function MoreScreen() {
         ) : null}
         {g ? (
           <>
-            <Text style={s.value}>{g.kcal} kcal a day</Text>
+            <Text style={s.value}>{num(g.kcal)} kcal a day</Text>
             <Text style={s.muted}>
               Protein {g.proteinG} g · Carbs {g.carbsG} g · Fat {g.fatG} g
             </Text>

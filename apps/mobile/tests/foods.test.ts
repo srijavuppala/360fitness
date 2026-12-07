@@ -6,6 +6,7 @@ import {
   foodCategories,
   foods,
   goalPicks,
+  pickReason,
   portionLabel,
   scaleFood,
   searchFoods,
@@ -55,6 +56,22 @@ describe("common foods list", () => {
     );
     assert.equal(searchFoods("dosa")[0].id, "dosa");
     assert.deepEqual(searchFoods("zzzz"), []);
+  });
+
+  it("doesn't pad results with unrelated near misses", () => {
+    const ids = (q: string) => searchFoods(q).map((f) => f.id);
+    // A real match hides close spellings of other foods.
+    assert.deepEqual(ids("tea"), ["chai"]);
+    assert.ok(!ids("bread").includes("chicken-breast"));
+    assert.ok(!ids("chole").includes("toast"));
+    // Foods that aren't on the list find nothing, so typing it shows.
+    assert.deepEqual(ids("beer"), []);
+    assert.deepEqual(ids("steak"), []);
+    assert.deepEqual(ids("@#$"), []);
+    // Typos still work.
+    assert.equal(ids("chiken")[0].startsWith("chicken"), true);
+    assert.equal(ids("bananna")[0], "banana");
+    assert.equal(ids("protien")[0], "protein-shake");
   });
 
   it("filters by category, with or without a search", () => {
@@ -119,6 +136,10 @@ test("goal picks suit the meal, the goal and what's left", () => {
     (f.proteinG * 4) / f.kcal;
   assert.ok(share(lose[0].food) >= 0.3);
   assert.equal(lose[0].why, "High protein");
+  // Only foods with real protein are called high protein.
+  for (const mealType of mealTypes.map((t) => t.key))
+    for (const p of goalPicks(mealType, "maintain", 2000, 50))
+      if (p.why === "High protein") assert.ok(p.food.proteinG >= 5, p.food.id);
 
   // Sweet drinks aren't offered when losing weight, wherever they're filed.
   const snackLose = goalPicks("snack", "lose", 1500, 50).map((p) => p.food.id);
@@ -157,4 +178,13 @@ test("goal picks suit the meal, the goal and what's left", () => {
         p.food.id === "poha",
     ),
   );
+});
+
+test("a pick only says it fits when it really fits what's left", () => {
+  const banana = foodById("banana")!;
+  assert.equal(pickReason(banana, "maintain", 500), "Fits what’s left");
+  assert.notEqual(pickReason(banana, "maintain", 86), "Fits what’s left");
+  for (const left of [0, 50, 86, 300, 900])
+    for (const p of goalPicks("snack", "lose", left))
+      if (p.why === "Fits what’s left") assert.ok(p.food.kcal <= left);
 });

@@ -10,6 +10,22 @@ export const mealTypes: { key: MealType; label: string }[] = [
 export const mealTypeLabel = (t: MealType) =>
   mealTypes.find((m) => m.key === t)?.label ?? "Meal";
 
+/** "at breakfast", "at dinner", "for a snack": reads well after "your goal". */
+export const mealPhrase = (t: MealType) =>
+  t === "snack" ? "for a snack" : `at ${mealTypeLabel(t).toLowerCase()}`;
+
+/**
+ * A day's meals in the order people eat them (breakfast, lunch, dinner,
+ * snacks), keeping the order they were logged within each meal.
+ */
+export function byMealType<T extends { mealType: MealType }>(meals: T[]): T[] {
+  const rank = (t: MealType) => mealTypes.findIndex((m) => m.key === t);
+  return meals
+    .map((meal, i) => ({ meal, i }))
+    .sort((a, b) => rank(a.meal.mealType) - rank(b.meal.mealType) || a.i - b.i)
+    .map((x) => x.meal);
+}
+
 /** Picks a sensible meal slot from the time of day, so logging needs one less tap. */
 export function defaultMealType(
   hour: number = new Date().getHours(),
@@ -31,16 +47,27 @@ export function remaining(eaten: number, goal: number): number {
   return Math.round(goal - eaten);
 }
 
-/** Reads a whole number typed by a person, ignoring spaces and "kcal". */
+/**
+ * Reads a whole number typed by a person. Spaces, thousands commas and a
+ * unit ("kcal", "calories", "g", "grams", "min") are fine; a decimal is
+ * rounded.
+ */
 export function parseWhole(text: string): number | null {
-  const cleaned = text.replace(/kcal|g/gi, "").trim();
-  if (!/^\d{1,5}$/.test(cleaned)) return null;
-  return Number(cleaned);
+  const cleaned = text
+    .toLowerCase()
+    .replace(/,/g, "")
+    .replace(/k?cal(orie)?s?|grams?|minutes?|mins?|g/g, "")
+    .trim();
+  if (!/^\d{1,5}(\.\d+)?$/.test(cleaned)) return null;
+  return Math.round(Number(cleaned));
 }
 
 /** Optional grams: empty means unknown (null), not zero. */
 export function parseGrams(text: string): number | null | "invalid" {
-  const cleaned = text.replace(/g/gi, "").trim();
+  const cleaned = text
+    .toLowerCase()
+    .replace(/grams?|gms?|g/g, "")
+    .trim();
   if (!cleaned) return null;
   if (!/^\d{1,4}(\.\d)?$/.test(cleaned)) return "invalid";
   return Number(cleaned);
@@ -70,7 +97,8 @@ export function mealBudget(goalKcal: number, mealType: MealType): number {
   return Math.round((goalKcal * mealShare[mealType]) / 10) * 10;
 }
 
-const num = (n: number) => Math.round(n).toLocaleString("en-US");
+/** A calorie count written the same way everywhere: 1,030 not 1030. */
+export const num = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** "420 kcal left today", or "150 kcal over the goal today". */
 export function leftText(left: number, when = "today"): string {

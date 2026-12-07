@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
-import { progress } from "../lib/nutrition";
+import { num, progress } from "../lib/nutrition";
 import { planLine } from "../lib/targets";
 import type { Summary } from "../lib/types";
 import { colors as c } from "../theme";
@@ -45,11 +45,11 @@ export function NutritionCard({ summary }: { summary: Summary }) {
         <View style={s.stats}>
           <View>
             <Text style={s.statLabel}>EATEN</Text>
-            <Text style={s.statValue}>{eaten.kcal} kcal</Text>
+            <Text style={s.statValue}>{num(eaten.kcal)} kcal</Text>
           </View>
           <View>
             <Text style={s.statLabel}>DAILY GOAL</Text>
-            <Text style={s.statValue}>{goals.kcal} kcal</Text>
+            <Text style={s.statValue}>{num(goals.kcal)} kcal</Text>
           </View>
         </View>
       </View>

@@ -28,8 +28,10 @@ import {
   defaultMealType,
   leftText,
   mealBudget,
+  mealPhrase,
   mealTypeLabel,
   mealTypes,
+  num,
   parseGrams,
   parseWhole,
   type MealType,
@@ -134,8 +136,10 @@ export default function AddFood() {
       return {
         ...picksFor(),
         heading: goals?.plan
-          ? `Good for your goal at ${mealTypeLabel(mealType).toLowerCase()}`
-          : `Popular for ${mealTypeLabel(mealType).toLowerCase()}`,
+          ? `Good for your goal ${mealPhrase(mealType)}`
+          : mealType === "snack"
+            ? "Popular snacks"
+            : `Popular for ${mealTypeLabel(mealType).toLowerCase()}`,
       };
     const found = searchFoods(query, category).slice(0, 25);
     const label = foodCategories.find((x) => x.key === category)?.label;
@@ -222,7 +226,7 @@ export default function AddFood() {
         kcalLeft === null ? "" : ` ${leftText(kcalLeft - saved.kcal, when)}.`;
       setAdded({
         id: saved.id,
-        text: `Added ${portionName(food.name, servings)} to ${mealTypeLabel(mealType)} · ${saved.kcal} kcal.${left}`,
+        text: `Added ${portionName(food.name, servings)} to ${mealTypeLabel(mealType)} · ${num(saved.kcal)} kcal.${left}`,
       });
       setPicked(null);
       setServings(1);
@@ -245,6 +249,7 @@ export default function AddFood() {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = "Add what you ate";
     if (calories === null) next.kcal = "Add calories as a number";
+    else if (calories > 5000) next.kcal = "One meal can be up to 5,000 kcal";
     for (const [key, value] of Object.entries(grams))
       if (value === "invalid") next[key] = "Use grams, like 12";
     setErrors(next);
@@ -310,7 +315,7 @@ export default function AddFood() {
       label={
         mealId
           ? "Save changes"
-          : `Add ${portionName(picked.name, servings)} · ${scaleFood(picked, servings).kcal} kcal`
+          : `Add ${portionName(picked.name, servings)} · ${num(scaleFood(picked, servings).kcal)} kcal`
       }
       onPress={() => void savePicked(picked)}
       busy={busy || !loaded}

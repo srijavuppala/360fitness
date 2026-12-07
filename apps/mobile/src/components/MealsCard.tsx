@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Text } from "react-native";
+import { byMealType } from "../lib/nutrition";
 import type { Meal } from "../lib/types";
 import { colors as c } from "../theme";
 import { MealRow } from "./MealRow";
@@ -42,7 +43,9 @@ export function MealsCard({
             : "Nothing logged for this day."}
         </Text>
       ) : (
-        meals.map((m) => <MealRow key={m.id} meal={m} onRemoved={onChanged} />)
+        byMealType(meals).map((m) => (
+          <MealRow key={m.id} meal={m} onRemoved={onChanged} />
+        ))
       )}
     </Card>
   );
