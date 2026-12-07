@@ -74,6 +74,7 @@ test("demo mode keeps each account's logs apart", async () => {
 
 test("demo mode: the sample account opens with a made-up week and comes back the same", async () => {
   const first = await localApi.sample();
+  assert.equal(first.user.hasPassword, false);
   setLocalToken(first.token);
   const day = (await import("../src/lib/dates")).today();
   const s = await localApi.summary(day);
@@ -88,5 +89,42 @@ test("demo mode: the sample account opens with a made-up week and comes back the
   setLocalToken(second.token);
   await assert.rejects(localApi.deleteAccount("wrong"));
   await localApi.deleteAccount("DELETE");
+  setLocalToken(null);
+});
+
+test("demo mode: a logged meal can be edited, and only by its owner", async () => {
+  const a = await localApi.register({
+    name: "Rae",
+    email: "rae@example.com",
+    password: "made-up-pass",
+  });
+  setLocalToken(a.token);
+  assert.equal(a.user.hasPassword, true);
+  const meal = await localApi.addMeal({
+    date: "2026-12-07",
+    mealType: "lunch",
+    name: "Soup",
+    kcal: 200,
+    proteinG: null,
+    carbsG: null,
+    fatG: null,
+  });
+  const edited = await localApi.updateMeal(meal.id, {
+    name: "Tomato soup",
+    kcal: 240,
+    mealType: "dinner",
+  });
+  assert.equal(edited.name, "Tomato soup");
+  assert.equal(edited.mealType, "dinner");
+  assert.equal((await localApi.summary("2026-12-07")).eaten.kcal, 240);
+  await assert.rejects(localApi.updateMeal(meal.id, { name: " " }));
+
+  const b = await localApi.register({
+    name: "Kit",
+    email: "kit@example.com",
+    password: "made-up-pass",
+  });
+  setLocalToken(b.token);
+  await assert.rejects(localApi.updateMeal(meal.id, { kcal: 1 }));
   setLocalToken(null);
 });

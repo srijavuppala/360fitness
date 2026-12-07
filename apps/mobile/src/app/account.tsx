@@ -10,15 +10,20 @@ export default function DeleteAccount() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const noPassword = user?.hasPassword === false;
   const confirm = async () => {
-    if (!password) {
-      setError("Enter your password to confirm.");
+    if (noPassword ? password.trim().toUpperCase() !== "DELETE" : !password) {
+      setError(
+        noPassword
+          ? "Type DELETE to confirm."
+          : "Enter your password to confirm.",
+      );
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await deleteAccount(password);
+      await deleteAccount(noPassword ? "DELETE" : password);
       router.replace("/sign-in");
     } catch (e) {
       setError(
@@ -44,18 +49,25 @@ export default function DeleteAccount() {
         This permanently deletes the account for {user?.email} with all of its
         meals, workouts and goals. It can’t be undone.
       </Body>
-      <Body muted>
-        Signed in with Google? Type DELETE instead of a password.
-      </Body>
-      <Field
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="current-password"
-        textContentType="password"
-        hint="Signed in with Google or the sample? Type DELETE instead."
-      />
+      {noPassword ? (
+        <Field
+          label="Type DELETE to confirm"
+          value={password}
+          onChangeText={setPassword}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder="DELETE"
+        />
+      ) : (
+        <Field
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="current-password"
+          textContentType="password"
+        />
+      )}
       {error ? <Notice>{error}</Notice> : null}
     </Sheet>
   );

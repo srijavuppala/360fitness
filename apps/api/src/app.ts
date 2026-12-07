@@ -42,6 +42,7 @@ const toUser = (r: Row) => ({
   email: r.email,
   name: r.name,
   createdAt: r.created_at,
+  hasPassword: true,
 });
 const toGoals = (r: Row | undefined) =>
   r
@@ -65,6 +66,7 @@ const toMeal = (r: Row) => ({
   carbsG: r.carbs_g ?? null,
   fatG: r.fat_g ?? null,
   createdAt: r.created_at,
+  hasPassword: true,
 });
 const toWorkout = (r: Row) => ({
   id: r.id,
@@ -86,6 +88,7 @@ const toLog = (r: Row) => ({
   status: r.status,
   doneAt: r.done_at ?? null,
   createdAt: r.created_at,
+  hasPassword: true,
 });
 
 /** Monday-to-Sunday week containing the given YYYY-MM-DD day. */

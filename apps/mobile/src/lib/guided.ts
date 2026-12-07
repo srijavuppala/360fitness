@@ -59,7 +59,7 @@ export function buildSteps(
         seconds,
         next: lastSet
           ? exercises[i + 1].name
-          : `${e.name}, set ${set + 1} of ${sets}`,
+          : `${e.name} · set ${set + 1} of ${sets}`,
         note: lastSet ? undefined : e.restNote,
       });
     }

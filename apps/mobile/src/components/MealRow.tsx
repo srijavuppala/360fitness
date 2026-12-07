@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../lib/api";
@@ -37,9 +38,19 @@ export function MealRow({
     }
   };
 
+  const openEdit = () =>
+    router.push({
+      pathname: "/add-food",
+      params: { date: meal.date, mealId: meal.id },
+    });
+
   return (
     <View style={s.row}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <Pressable
+        accessible={false}
+        onPress={openEdit}
+        style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && s.pressed]}
+      >
         <Text style={s.name}>{meal.name}</Text>
         <Text style={s.meta}>
           {[showType ? mealTypeLabel(meal.mealType) : null, ...macros]
@@ -47,7 +58,7 @@ export function MealRow({
             .join(" · ")}
         </Text>
         {error ? <Text style={s.error}>{error}</Text> : null}
-      </View>
+      </Pressable>
       {confirm ? (
         <View style={s.confirm}>
           <Button
@@ -68,6 +79,15 @@ export function MealRow({
       ) : (
         <>
           <Text style={s.kcal}>{meal.kcal} kcal</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${meal.name}`}
+            hitSlop={6}
+            onPress={openEdit}
+            style={s.trash}
+          >
+            <Icon name="create-outline" size={18} color={c.muted} />
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Remove ${meal.name}`}
@@ -103,4 +123,5 @@ const s = StyleSheet.create({
   },
   confirm: { flexDirection: "row", gap: 6 },
   error: { fontSize: 12, color: c.danger },
+  pressed: { opacity: 0.6 },
 });
