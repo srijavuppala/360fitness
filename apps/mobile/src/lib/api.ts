@@ -35,7 +35,7 @@ function resolveApiUrl(): string {
 export const API_URL = resolveApiUrl();
 
 let token: string | null = null;
-let onUnauthorized: (() => void) | undefined;
+let onUnauthorized: ((message?: string) => void) | undefined;
 
 /** Demo mode keeps every account and log on this device, for the public demo link. */
 export const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "1";
@@ -44,7 +44,7 @@ export function setSessionToken(value: string | null) {
   token = value;
   setLocalToken(value);
 }
-export function setUnauthorizedHandler(handler: () => void) {
+export function setUnauthorizedHandler(handler: (message?: string) => void) {
   onUnauthorized = handler;
   setLocalUnauthorizedHandler(handler);
 }
@@ -52,7 +52,7 @@ export function setUnauthorizedHandler(handler: () => void) {
 const request = createClient({
   baseUrl: API_URL,
   getToken: () => token,
-  onUnauthorized: () => onUnauthorized?.(),
+  onUnauthorized: (message) => onUnauthorized?.(message),
 });
 
 type AuthResult = { token: string; user: User };

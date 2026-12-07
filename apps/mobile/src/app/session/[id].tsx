@@ -22,6 +22,7 @@ import {
   stepSeconds,
 } from "../../lib/guided";
 import { ApiError } from "../../lib/http";
+import { useSession } from "../../lib/session";
 import { useLoader } from "../../lib/useLoader";
 import { activityOf, findTemplate, type WorkoutPlan } from "../../lib/workouts";
 import { colors as c, radius, shadow } from "../../theme";
@@ -104,6 +105,16 @@ function Session({
     setLeft(stepSeconds(steps[next]));
     setPaused(false);
   };
+
+  // A running workout counts as activity, so auto sign-out waits for it.
+  // Paused or finished, the usual 15 quiet minutes apply.
+  const { keepActive } = useSession();
+  useEffect(() => {
+    if (finishedAt || paused) return;
+    keepActive();
+    const t = setInterval(keepActive, 60_000);
+    return () => clearInterval(t);
+  }, [finishedAt, paused, keepActive]);
 
   // Count down rests and timed moves; move on by itself at zero.
   useEffect(() => {

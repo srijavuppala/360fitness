@@ -105,5 +105,10 @@ export const workoutLogPatch = workoutLogBody
   .pick({ date: true, title: true, minutes: true, status: true })
   .partial();
 
+export const careTeamBody = z.object({ email });
+export const auditQuery = z.object({
+  userId: z.string().trim().max(80).optional(),
+});
+
 export const dateQuery = z.object({ date: day });
 export const rangeQuery = z.object({ from: day, to: day });

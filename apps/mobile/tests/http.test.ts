@@ -40,16 +40,19 @@ describe("API client", () => {
     });
   });
 
-  it("signs out on an expired session", async () => {
-    let signedOut = false;
+  it("signs out on an expired session, with the server's reason", async () => {
+    let why: string | null = null;
     const request = createClient({
       baseUrl: "",
       getToken: () => "old",
-      onUnauthorized: () => (signedOut = true),
-      fetchImpl: reply(401, { error: "Please sign in again." }),
+      onUnauthorized: (message) => (why = message),
+      fetchImpl: reply(401, {
+        error: "You were signed out after 15 minutes without activity.",
+        reason: "idle",
+      }),
     });
     await assert.rejects(request("GET", "/me"));
-    assert.equal(signedOut, true);
+    assert.equal(why, "You were signed out after 15 minutes without activity.");
   });
 
   it("explains when the server can't be reached", async () => {

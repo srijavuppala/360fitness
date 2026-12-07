@@ -81,12 +81,14 @@ async function hash(password: string, salt: string): Promise<string> {
 }
 
 let token: string | null = null;
-let onUnauthorized: (() => void) | undefined;
+let onUnauthorized: ((message?: string) => void) | undefined;
 
 export function setLocalToken(value: string | null) {
   token = value;
 }
-export function setLocalUnauthorizedHandler(handler: () => void) {
+export function setLocalUnauthorizedHandler(
+  handler: (message?: string) => void,
+) {
   onUnauthorized = handler;
 }
 

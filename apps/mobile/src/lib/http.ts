@@ -19,7 +19,8 @@ export type Client = <T>(
 export function createClient(options: {
   baseUrl: string;
   getToken: () => string | null;
-  onUnauthorized?: () => void;
+  /** Told when a signed-in request is refused, with the server's reason. */
+  onUnauthorized?: (message: string) => void;
   fetchImpl?: typeof fetch;
 }): Client {
   const doFetch = options.fetchImpl ?? fetch;
@@ -58,12 +59,9 @@ export function createClient(options: {
         error?: string;
         fields?: Record<string, string>;
       };
-      if (res.status === 401 && token) options.onUnauthorized?.();
-      throw new ApiError(
-        res.status,
-        err.error ?? "Something went wrong. Please try again.",
-        err.fields,
-      );
+      const message = err.error ?? "Something went wrong. Please try again.";
+      if (res.status === 401 && token) options.onUnauthorized?.(message);
+      throw new ApiError(res.status, message, err.fields);
     }
     return data as T;
   } as Client;

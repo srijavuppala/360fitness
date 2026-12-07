@@ -16,7 +16,8 @@ import { useSession } from "../lib/session";
 import { colors as c } from "../theme";
 
 export default function SignIn() {
-  const { user, signIn, signUp, signInWithGoogle, trySample } = useSession();
+  const { user, signIn, signUp, signInWithGoogle, trySample, notice } =
+    useSession();
   const googleBox = useRef<View>(null);
   const showGoogle = Platform.OS === "web" && googleAllowedHere();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
@@ -136,7 +137,11 @@ export default function SignIn() {
               hint={creating ? "At least 8 characters" : undefined}
               onSubmitEditing={submit}
             />
-            {error ? <Notice>{error}</Notice> : null}
+            {error ? (
+              <Notice>{error}</Notice>
+            ) : notice ? (
+              <Notice>{notice}</Notice>
+            ) : null}
             <Button
               label={creating ? "Create account" : "Sign in"}
               onPress={submit}

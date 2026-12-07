@@ -14,39 +14,76 @@ npm start       # without the watcher
 
 Settings, all optional (see `.env.example`):
 
-| Variable        | Default                | What it does                                   |
-| --------------- | ---------------------- | ---------------------------------------------- |
-| `PORT`          | `4000`                 | Port to listen on                              |
-| `HOST`          | `0.0.0.0`              | Interface; the default lets phones on Wi-Fi in |
-| `DATABASE_FILE` | `./data/360fitness.db` | SQLite file                                    |
-| `CORS_ORIGINS`  | empty (any origin)     | Comma-separated web origins allowed to call it |
+| Variable               | Default                            | What it does                                            |
+| ---------------------- | ---------------------------------- | ------------------------------------------------------- |
+| `PORT`                 | `4000`                             | Port to listen on                                       |
+| `HOST`                 | `0.0.0.0`                          | Interface; the default lets phones on Wi-Fi in          |
+| `DATABASE_FILE`        | `./data/360fitness.db`             | SQLite file                                             |
+| `CORS_ORIGINS`         | empty (any origin)                 | Comma-separated web origins allowed to call it          |
+| `DATA_ENCRYPTION_KEY`  | dev: key file next to the database | Seals personal and health text; required in production  |
+| `SESSION_IDLE_MINUTES` | `15`                               | Auto sign-out after this many quiet minutes             |
+| `SESSION_MAX_HOURS`    | `12`                               | Longest a sign-in lasts                                 |
+| `REQUIRE_HTTPS`        | on in production                   | Refuse plain http                                       |
+| `TRUST_PROXY`          | `loopback`                         | Proxy allowed to report the visitor's address and https |
+
+Give an account a role from the server (there is no API for it on purpose):
+
+```bash
+npm run set-role -- doctor@clinic.example clinician
+```
 
 ## Endpoints
 
 All but `/health`, `/auth/register` and `/auth/login` need
 `Authorization: Bearer <token>`. Every query is scoped to that account.
 
-| Method and path                                                         | Purpose                                   |
-| ----------------------------------------------------------------------- | ----------------------------------------- |
-| `GET /health`                                                           | Liveness check                            |
-| `POST /auth/register`, `POST /auth/login`                               | Returns `{ token, user }`                 |
-| `POST /auth/logout`                                                     | Ends this sign-in                         |
-| `GET /me`, `PATCH /me`, `DELETE /me`                                    | Profile; delete needs the password        |
-| `GET /goals`, `PUT /goals`                                              | Daily targets and workouts a week         |
-| `GET /meals?date=`, `GET /meals/recent`                                 | A day's meals; recent foods for quick add |
-| `POST /meals`, `PATCH/DELETE /meals/:id`                                | Log, edit, remove                         |
-| `GET/POST /workouts`, `PUT/DELETE /workouts/:id`                        | Saved workouts                            |
-| `GET /workout-logs?from=&to=`, `POST`, `PATCH/DELETE /workout-logs/:id` | Planned and done sessions                 |
-| `GET /summary?date=`                                                    | The day's totals and the week's progress  |
+| Method and path                                                         | Purpose                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------ |
+| `GET /health`                                                           | Liveness check                             |
+| `POST /auth/register`, `POST /auth/login`                               | Returns `{ token, user }`                  |
+| `POST /auth/logout`                                                     | Ends this sign-in                          |
+| `GET /me`, `PATCH /me`, `DELETE /me`                                    | Profile; delete needs the password         |
+| `GET /goals`, `PUT /goals`                                              | Daily targets and workouts a week          |
+| `GET /meals?date=`, `GET /meals/recent`                                 | A day's meals; recent foods for quick add  |
+| `POST /meals`, `PATCH/DELETE /meals/:id`                                | Log, edit, remove                          |
+| `GET/POST /workouts`, `PUT/DELETE /workouts/:id`                        | Saved workouts                             |
+| `GET /workout-logs?from=&to=`, `POST`, `PATCH/DELETE /workout-logs/:id` | Planned and done sessions                  |
+| `GET /summary?date=`                                                    | The day's totals and the week's progress   |
+| `GET /me/export`                                                        | Everything stored about you, as a file     |
+| `GET /me/audit`                                                         | Who opened or changed your record          |
+| `GET/POST /me/care-team`, `DELETE /me/care-team/:id`                    | Share with a clinician, or stop sharing    |
+| `GET /patients`, `GET /patients/:id/summary`, `GET /patients/:id/meals` | Clinicians: patients who shared, read-only |
+| `GET /admin/audit?userId=`                                              | Admins: the audit log, no health data      |
 
 ## Security notes
 
-- Passwords are hashed with scrypt. Sign-in tokens are random, stored only as
-  SHA-256 hashes, and expire after 30 days.
-- Sign-up and sign-in are rate limited (20 tries per 15 minutes per address).
-- Deleting an account deletes all its rows.
-- Not HIPAA-ready: no encryption at rest, audit log or backups yet. Put it behind
-  HTTPS before any real use.
+Built-in safeguards (each one has tests in `test/safeguards.test.ts`):
+
+- **Encryption at rest.** Names, emails, food names, goal notes, the plan
+  behind a goal (age, height, weight), workouts and session titles are sealed
+  with AES-256-GCM before they are stored. Emails are found by a keyed hash.
+  Calorie and gram numbers stay readable so totals work; disk encryption on
+  the host covers them. The server refuses to start with the wrong key.
+- **Access control.** Roles are patient (default), clinician and admin.
+  Clinicians can only read patients who shared with them, and lose access the
+  moment the patient stops sharing. Admins read the audit log only.
+- **Audit log.** Every signed-in request, sign-in, failed sign-in, lockout and
+  sign-out is recorded with who, whose record, which route, which item and the
+  result. No health data goes in it. It can't be edited or deleted, and it is
+  kept when an account is deleted.
+- **Auto sign-out.** After 15 quiet minutes, and 12 hours at most.
+- **Lockout.** 5 wrong passwords lock the account for 15 minutes. Sign-up and
+  sign-in are also rate limited per address.
+- Passwords are hashed with scrypt; sign-in tokens are stored only as hashes.
+- HTTPS is required in production, and the database file is readable by its
+  owner only. Deleting an account deletes all its health data.
+
+**This is not HIPAA compliance on its own.** Before real patient data, it
+still needs: hosting under a signed business associate agreement (BAA) with
+encrypted disks and backups, a key manager with key rotation, a written risk
+analysis, policies and staff training, a breach notification plan, BAAs with
+every vendor that touches the data, and a review by a privacy or compliance
+expert.
 
 ## Checks
 

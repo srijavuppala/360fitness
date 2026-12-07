@@ -83,9 +83,10 @@ describe("accounts", () => {
 
   it("stores passwords and tokens only as hashes", async () => {
     const token = await signUp("hash@example.com");
+    const me = await call("GET", "/me", { token });
     const user = db
-      .prepare("SELECT password_hash FROM users WHERE email = ?")
-      .get("hash@example.com") as { password_hash: string };
+      .prepare("SELECT password_hash FROM users WHERE id = ?")
+      .get(me.body.id) as { password_hash: string };
     assert.ok(user.password_hash.startsWith("scrypt$"));
     assert.ok(!user.password_hash.includes("correct horse"));
     const tokens = db.prepare("SELECT token_hash FROM auth_tokens").all() as {
@@ -516,6 +517,12 @@ describe("database upgrades", () => {
       >;
       assert.equal(kept.name, "Soup");
       assert.equal(kept.food_id, null);
+      // The app seals the old rows the first time it starts with a key.
+      createApp(upgraded, { dataKey: Buffer.alloc(32, 7) });
+      const sealed = upgraded.prepare("SELECT name FROM meals").get() as {
+        name: string;
+      };
+      assert.ok(sealed.name.startsWith("enc:v1:"));
       const goalCols = (
         upgraded.prepare("PRAGMA table_info(goals)").all() as { name: string }[]
       ).map((c) => c.name);

@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -13,7 +13,11 @@ export function openDb(file: string): DB {
   if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON;");
-  if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
+  if (file !== ":memory:") {
+    db.exec("PRAGMA journal_mode = WAL;");
+    // Only the account the server runs as may read the database file.
+    chmodSync(file, 0o600);
+  }
   migrate(db);
   return db;
 }
@@ -97,4 +101,51 @@ function migrate(db: DB) {
   addColumn(db, "meals", "servings", "REAL");
   // Goal-based intake: the plan (age, height, weight, pace...) behind the goal.
   addColumn(db, "goals", "plan_json", "TEXT");
+
+  // ---- Health privacy safeguards -----------------------------------------
+  // Emails are stored sealed; a keyed hash is what sign-in looks up.
+  addColumn(db, "users", "email_hash", "TEXT");
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS users_email_hash ON users(email_hash)",
+  );
+  // Who may see what: patient (default), clinician (reads patients who
+  // shared with them), admin (reads the audit log, no health data).
+  addColumn(db, "users", "role", "TEXT NOT NULL DEFAULT 'patient'");
+  // Wrong-password lockout.
+  addColumn(db, "users", "failed_logins", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "users", "locked_until", "TEXT");
+  // Auto sign-out after a quiet spell.
+  addColumn(db, "auth_tokens", "last_seen_at", "TEXT");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS care_team (
+      patient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      clinician_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      granted_at TEXT NOT NULL,
+      PRIMARY KEY (patient_id, clinician_id)
+    );
+    CREATE INDEX IF NOT EXISTS care_team_clinician ON care_team(clinician_id);
+    -- Who did what to whose record, and when. Ids only: no health data.
+    -- No foreign keys, so entries outlive a deleted account.
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at TEXT NOT NULL,
+      actor_id TEXT,
+      subject_id TEXT,
+      action TEXT NOT NULL,
+      target TEXT,
+      status INTEGER NOT NULL,
+      ip TEXT
+    );
+    CREATE INDEX IF NOT EXISTS audit_log_subject ON audit_log(subject_id, at);
+    CREATE INDEX IF NOT EXISTS audit_log_actor ON audit_log(actor_id, at);
+    -- Append-only: entries can be added, never changed or removed.
+    CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+    CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+  `);
 }
