@@ -1,230 +1,167 @@
-import { strict as assert } from "node:assert";
+import assert from "node:assert/strict";
 import { test } from "node:test";
-import { completeProfileAnswers } from "../src/domain/fixtures";
 import {
-  calculateTargets,
-  directionLabel,
+  cmToFtIn,
+  directionText,
   eer,
-  estimateTargets,
-  macroEnergy,
-  reconciliationTolerance,
-} from "../src/domain/targets";
+  ftInToCm,
+  isPlan,
+  kgToLb,
+  lbToKg,
+  paceText,
+  planLine,
+  planTargets,
+  startingPlan,
+  targetFor,
+  type GoalPlan,
+} from "../src/lib/targets";
 
-const NOW = new Date(2026, 9, 28, 12);
-const base = completeProfileAnswers; // Female, 30, 165 cm, 72.5 kg, moderately active
+const NOW = new Date(2026, 11, 7, 12);
+const base: GoalPlan = {
+  direction: "lose",
+  sex: "female",
+  ageYears: 30,
+  heightCm: 165,
+  weightKg: 72.5,
+  targetWeightKg: 65,
+  activity: "moderate",
+  pace: 0.25,
+  units: "metric",
+};
 
-test("DRI 2023 adult equations: every coefficient set", () => {
-  // Hand-computed from the published equations (age 30, 170 cm, 70 kg).
-  const cases: [string, string, number][] = [
-    ["Male", "INACTIVE", 753.07 - 10.83 * 30 + 6.5 * 170 + 14.1 * 70],
-    ["Male", "LOW_ACTIVE", 581.47 - 10.83 * 30 + 8.3 * 170 + 14.94 * 70],
-    ["Male", "ACTIVE", 1004.82 - 10.83 * 30 + 6.52 * 170 + 15.91 * 70],
-    ["Male", "VERY_ACTIVE", -517.88 - 10.83 * 30 + 15.61 * 170 + 19.11 * 70],
-    ["Female", "INACTIVE", 584.9 - 7.01 * 30 + 5.72 * 170 + 11.71 * 70],
-    ["Female", "LOW_ACTIVE", 575.77 - 7.01 * 30 + 6.6 * 170 + 12.14 * 70],
-    ["Female", "ACTIVE", 710.25 - 7.01 * 30 + 6.54 * 170 + 12.34 * 70],
-    ["Female", "VERY_ACTIVE", 511.83 - 7.01 * 30 + 9.07 * 170 + 12.56 * 70],
+test("maintenance follows the DRI 2023 adult equations, as on main", () => {
+  const cases: [GoalPlan["sex"], GoalPlan["activity"], number][] = [
+    ["male", "sitting", 753.07 - 10.83 * 30 + 6.5 * 170 + 14.1 * 70],
+    ["male", "light", 581.47 - 10.83 * 30 + 8.3 * 170 + 14.94 * 70],
+    ["male", "moderate", 1004.82 - 10.83 * 30 + 6.52 * 170 + 15.91 * 70],
+    ["male", "very", -517.88 - 10.83 * 30 + 15.61 * 170 + 19.11 * 70],
+    ["female", "sitting", 584.9 - 7.01 * 30 + 5.72 * 170 + 11.71 * 70],
+    ["female", "light", 575.77 - 7.01 * 30 + 6.6 * 170 + 12.14 * 70],
+    ["female", "moderate", 710.25 - 7.01 * 30 + 6.54 * 170 + 12.34 * 70],
+    ["female", "very", 511.83 - 7.01 * 30 + 9.07 * 170 + 12.56 * 70],
   ];
-  for (const [set, activity, expected] of cases)
-    assert.ok(
-      Math.abs(eer(set as never, activity as never, 30, 170, 70) - expected) <
-        1e-9,
-      `${set} ${activity}`,
-    );
+  for (const [sex, activity, expected] of cases)
+    assert.ok(Math.abs(eer(sex, activity, 30, 170, 70) - expected) < 1e-9);
 });
 
-test("a lose-weight profile is capped at 15% below maintenance and macros follow 18/52/30", () => {
-  const out = estimateTargets(base, NOW);
-  assert.equal(out.status, "OK");
-  if (out.status !== "OK") return;
+test("a gentle loss takes about 275 kcal a day off maintenance", () => {
+  const out = planTargets(base, NOW);
+  assert.equal(out.status, "ok");
+  if (out.status !== "ok") return;
   const t = out.targets;
-  const maintenance = eer("Female", "ACTIVE", 30, 165, 72.5);
+  const maintenance = eer("female", "moderate", 30, 165, 72.5);
   assert.equal(t.maintenance, Math.round(maintenance));
+  assert.equal(t.dailyAdjustment, -275);
+  assert.equal(t.kcal, Math.round(maintenance - 275));
   assert.equal(t.direction, "lose");
-  assert.equal(t.kcal, Math.round(maintenance * 0.85));
-  assert.ok(out.reasons.includes("GOAL_CAPPED"));
-  assert.equal(t.protein, Math.round((maintenance * 0.85 * 0.18) / 4));
-  assert.equal(t.carbs, Math.round((maintenance * 0.85 * 0.52) / 4));
-  assert.equal(t.fat, Math.round((maintenance * 0.85 * 0.3) / 9));
-  assert.equal(t.fiber, Math.round((maintenance * 0.85 * 14) / 1000));
-  assert.equal(t.formulaVersion, "DRI_EER_2023_v1");
-  assert.match(directionLabel(t), /Lose/);
+  assert.equal(t.weeklyChangeKg, 0.25);
+  assert.equal(t.weeksToGoal, 30);
+  assert.equal(t.goalDate, "2027-07-05");
+  assert.equal(t.capped, false);
+  // Macros follow 18% protein, 52% carbs, 30% fat.
+  const energy = maintenance - 275;
+  assert.equal(t.proteinG, Math.round((energy * 0.18) / 4));
+  assert.equal(t.carbsG, Math.round((energy * 0.52) / 4));
+  assert.equal(t.fatG, Math.round((energy * 0.3) / 9));
+  const fromMacros = 4 * t.proteinG + 4 * t.carbsG + 9 * t.fatG;
+  assert.ok(Math.abs(fromMacros - t.kcal) <= Math.max(10, t.kcal * 0.01));
 });
 
-test("displayed macros reconcile to displayed kcal within tolerance", () => {
-  for (const activity of [
-    "Mostly sitting",
-    "Lightly active",
-    "Moderately active",
-    "Very active",
-  ]) {
-    const t = calculateTargets({ ...base, activity }, NOW)!;
-    assert.ok(
-      Math.abs(macroEnergy(t) - t.kcal) <= reconciliationTolerance(t.kcal),
-      activity,
-    );
-  }
-});
-
-test("the same inputs always give the same result", () => {
-  assert.deepEqual(
-    estimateTargets(base, NOW),
-    estimateTargets({ ...base }, NOW),
-  );
-});
-
-test("an exact age is required; a band alone gives a range, not a target", () => {
-  const { ageYears: _omit, ...noAge } = base;
-  const out = estimateTargets(noAge, NOW);
-  assert.equal(out.status, "INSUFFICIENT_DATA");
-  if (out.status !== "INSUFFICIENT_DATA") return;
-  assert.ok(out.reasons.includes("MISSING_EXACT_AGE"));
-  assert.ok(out.kcalRange && out.kcalRange.min < out.kcalRange.max);
-  assert.equal(calculateTargets(noAge), null);
-});
-
-test("a missing equation set gives a range spanning both sets", () => {
-  const out = estimateTargets({ ...base, sex: "Prefer not to say" }, NOW);
-  assert.equal(out.status, "INSUFFICIENT_DATA");
-  if (out.status !== "INSUFFICIENT_DATA") return;
-  assert.ok(out.reasons.includes("MISSING_EQUATION_SET"));
-  const f = eer("Female", "ACTIVE", 30, 165, 72.5);
-  const m = eer("Male", "ACTIVE", 30, 165, 72.5);
-  assert.deepEqual(out.kcalRange, {
-    min: Math.round(Math.min(f, m)),
-    max: Math.round(Math.max(f, m)),
-  });
-});
-
-test("no single target and no range for an open-ended age band", () => {
-  const { ageYears: _omit, ...noAge } = base;
-  const out = estimateTargets({ ...noAge, age: "65 or older" }, NOW);
-  assert.equal(out.status, "INSUFFICIENT_DATA");
-  if (out.status === "INSUFFICIENT_DATA") assert.equal(out.kcalRange, null);
-});
-
-test("under 19 is out of scope, including exactly 18", () => {
-  for (const patch of [
-    { age: "Under 18" },
-    { ageYears: "18" },
-    { ageYears: "12" },
-  ])
-    assert.equal(
-      estimateTargets({ ...base, ...patch }, NOW).status,
-      "OUT_OF_SCOPE",
-    );
-  assert.equal(estimateTargets({ ...base, ageYears: "19" }, NOW).status, "OK");
-});
-
-test("matching current and target weight is maintenance", () => {
-  const t = calculateTargets({ ...base, targetWeightKg: "72.5" })!;
-  assert.equal(t.direction, "maintain");
-  assert.equal(t.weeklyChangeKg, 0);
-  assert.equal(t.weeksToGoal, null);
-  assert.equal(t.kcal, t.maintenance);
-});
-
-test("a goal weight in the other direction is a gain with a surplus", () => {
-  const t = calculateTargets({
-    ...base,
-    targetWeightKg: "78",
-    weeklyPace: "Gentle · 0.25 kg a week",
-  })!;
-  assert.equal(t.direction, "gain");
-  assert.ok(t.kcal > t.maintenance);
-});
-
-test("BMI below 18.5 never gets a deficit", () => {
-  const out = estimateTargets(
-    { ...base, currentWeightKg: "45", targetWeightKg: "40" },
-    NOW,
-  );
-  assert.equal(out.status, "OK");
-  if (out.status !== "OK") return;
-  assert.equal(out.targets.direction, "maintain");
-  assert.ok(out.reasons.includes("GOAL_BLOCKED_BMI"));
-  assert.equal(out.targets.kcal, out.targets.maintenance);
-});
-
-test("a clinician-defined nutrient blocks weight-change targets", () => {
-  const out = estimateTargets(base, NOW, { blockWeightGoal: true });
-  assert.equal(out.status, "OK");
-  if (out.status !== "OK") return;
-  assert.equal(out.targets.direction, "maintain");
-  assert.ok(out.reasons.includes("GOAL_BLOCKED_CLINICIAN_DEFINED"));
-});
-
-test("varying activity uses low active and says so", () => {
-  const out = estimateTargets({ ...base, activity: "Varies day to day" }, NOW);
-  assert.equal(out.status, "OK");
-  if (out.status !== "OK") return;
-  assert.ok(out.reasons.includes("ACTIVITY_UNCERTAIN"));
+test("a fast pace is capped at 15% of maintenance, and says so", () => {
+  const out = planTargets({ ...base, pace: 0.75 }, NOW);
+  assert.equal(out.status, "ok");
+  if (out.status !== "ok") return;
+  assert.equal(out.targets.capped, true);
   assert.equal(
-    out.targets.maintenance,
-    Math.round(eer("Female", "LOW_ACTIVE", 30, 165, 72.5)),
+    out.targets.kcal,
+    Math.round(eer("female", "moderate", 30, 165, 72.5) * 0.85),
+  );
+  assert.match(out.targets.notes.join(" "), /slowed/);
+  // The note uses the person's units.
+  const us = planTargets({ ...base, pace: 0.75, units: "us" }, NOW);
+  if (us.status !== "ok") return assert.fail("expected ok");
+  assert.match(us.targets.notes.join(" "), /slowed to about [\d.]+ lb a week/);
+  const metric = planTargets({ ...base, pace: 0.75, units: "metric" }, NOW);
+  if (metric.status !== "ok") return assert.fail("expected ok");
+  assert.match(
+    metric.targets.notes.join(" "),
+    /slowed to about [\d.]+ kg a week/,
   );
 });
 
-test("missing or implausible body stats return no target", () => {
-  assert.equal(calculateTargets({ age: "25–34" }), null);
-  assert.equal(calculateTargets({ ...base, heightCm: "90" }), null);
-  for (const heightCm of ["", "0", "-5", "abc", "NaN"]) {
-    const out = estimateTargets({ ...base, heightCm }, NOW);
-    assert.equal(out.status, "INSUFFICIENT_DATA", heightCm);
-    assert.ok(
-      out.status === "INSUFFICIENT_DATA" &&
-        out.reasons.includes("MISSING_BODY_STATS"),
-    );
-  }
-  for (const currentWeightKg of ["", "0", "-3", "text"]) {
-    const out = estimateTargets({ ...base, currentWeightKg }, NOW);
-    assert.equal(out.status, "INSUFFICIENT_DATA", currentWeightKg);
-  }
-  const missingHeight = estimateTargets({ ...base, heightCm: "" }, NOW);
-  const missingWeight = estimateTargets({ ...base, currentWeightKg: "" }, NOW);
-  assert.equal(missingHeight.status, "INSUFFICIENT_DATA");
-  assert.equal(missingWeight.status, "INSUFFICIENT_DATA");
-  assert.equal(calculateTargets({ ...base, heightCm: "" }), null);
-  assert.equal(calculateTargets({ ...base, currentWeightKg: "" }), null);
+test("gaining adds calories; keeping weight gives maintenance", () => {
+  const gain = planTargets(
+    { ...base, direction: "gain", targetWeightKg: 76 },
+    NOW,
+  );
+  const keep = planTargets(
+    { ...base, direction: "maintain", targetWeightKg: 72.5 },
+    NOW,
+  );
+  assert.ok(gain.status === "ok" && keep.status === "ok");
+  if (gain.status !== "ok" || keep.status !== "ok") return;
+  assert.equal(gain.targets.dailyAdjustment, 275);
+  assert.equal(keep.targets.dailyAdjustment, 0);
+  assert.equal(keep.targets.weeksToGoal, null);
+  assert.ok(gain.targets.kcal > keep.targets.kcal);
 });
 
-test("changing current or target weight recalculates energy", () => {
-  const lighter = calculateTargets({ ...base, currentWeightKg: "70" }, NOW)!;
-  const heavier = calculateTargets({ ...base, currentWeightKg: "80" }, NOW)!;
-  assert.ok(heavier.maintenance > lighter.maintenance);
-  assert.notEqual(heavier.kcal, lighter.kcal);
-  const maintain = calculateTargets(
-    { ...base, targetWeightKg: base.currentWeightKg },
-    NOW,
-  )!;
-  const gain = calculateTargets(
-    { ...base, targetWeightKg: "80", weeklyPace: "Gentle · 0.25 kg a week" },
-    NOW,
-  )!;
-  assert.equal(maintain.direction, "maintain");
-  assert.equal(maintain.kcal, maintain.maintenance);
-  assert.equal(gain.direction, "gain");
-  assert.ok(gain.kcal > gain.maintenance);
+test("a target within half a kilo counts as keeping weight", () => {
+  const out = planTargets({ ...base, targetWeightKg: 72.2 }, NOW);
+  assert.ok(out.status === "ok" && out.targets.direction === "maintain");
 });
 
-test("guide fixture: female 30, 155 cm, 50 kg, inactive, maintain displays 1847 kcal", () => {
-  const maintenance = eer("Female", "INACTIVE", 30, 155, 50);
-  assert.ok(Math.abs(maintenance - 1846.7) < 0.05);
-  const t = calculateTargets(
-    {
-      ...base,
-      sex: "Female",
-      ageYears: "30",
-      heightCm: "155",
-      currentWeightKg: "50",
-      targetWeightKg: "50",
-      activity: "Mostly sitting",
-    },
-    NOW,
-  )!;
-  assert.equal(t.kcal, 1847);
-  assert.equal(t.direction, "maintain");
-  assert.equal(t.protein, Math.round((maintenance * 0.18) / 4));
-  assert.equal(t.fat, Math.round((maintenance * 0.3) / 9));
-  assert.equal(t.fiber, Math.round((maintenance * 14) / 1000));
+test("no weight-loss goal for someone already underweight", () => {
+  const out = planTargets({ ...base, weightKg: 48, targetWeightKg: 45 }, NOW);
+  assert.equal(out.status, "ok");
+  if (out.status !== "ok") return;
+  assert.equal(out.targets.direction, "maintain");
+  assert.match(out.targets.notes[0], /doctor/);
+});
+
+test("adults only, and mixed-up goals are caught", () => {
+  assert.equal(
+    planTargets({ ...base, ageYears: 18 }, NOW).status,
+    "not-for-you",
+  );
+  const wrongWay = planTargets({ ...base, targetWeightKg: 80 }, NOW);
+  assert.equal(wrongWay.status, "check");
+  const badHeight = planTargets({ ...base, heightCm: 90 }, NOW);
+  assert.equal(badHeight.status, "check");
+});
+
+test("the same plan always gives the same goal", () => {
+  assert.deepEqual(planTargets(base, NOW), planTargets({ ...base }, NOW));
+});
+
+test("pounds, feet and inches convert both ways", () => {
+  assert.equal(kgToLb(70), 154);
+  assert.equal(kgToLb(lbToKg(154)), 154);
+  assert.deepEqual(cmToFtIn(165), { ft: 5, in: 5 });
+  assert.equal(ftInToCm(5, 5), 165);
+  assert.deepEqual(cmToFtIn(ftInToCm(6, 1)), { ft: 6, in: 1 });
+  assert.equal(paceText(0.5, "us"), "1 lb a week");
+  assert.equal(paceText(0.25, "us"), "0.5 lb a week");
+  assert.equal(paceText(0.25, "metric"), "0.25 kg a week");
+  assert.equal(paceText(0.75, "us"), "1.5 lb a week");
+  // A slowed pace keeps its decimal rather than rounding to a half pound.
+  assert.equal(paceText(0.32, "us"), "0.7 lb a week");
+  assert.equal(directionText("lose", 0.5, "us"), "Lose about 1 lb a week");
+  assert.equal(directionText("maintain", 0, "us"), "Keep your weight steady");
+});
+
+test("switching goal moves the target weight about 10 lb", () => {
+  assert.equal(targetFor("lose", 70), 65.5);
+  assert.equal(targetFor("gain", 70), 74.5);
+  assert.equal(targetFor("maintain", 70), 70);
+});
+
+test("plan checks and the one-line summary", () => {
+  assert.ok(isPlan(startingPlan));
+  assert.ok(isPlan(base));
+  assert.equal(isPlan({ ...base, pace: 2 }), false);
+  assert.equal(isPlan({ ...base, sex: "other" }), false);
+  assert.equal(isPlan(null), false);
+  assert.equal(planLine(null), null);
+  assert.equal(planLine({ ...base, units: "us" }), "Lose about 0.5 lb a week");
 });

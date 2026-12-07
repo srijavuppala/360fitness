@@ -1,57 +1,79 @@
-import { Redirect, Tabs } from "expo-router";
+import { Redirect } from "expo-router";
+import { Tabs } from "expo-router/js-tabs";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Icon, IconName } from "../../components/ui";
-import { useApp } from "../../data/store";
-import { colors as c } from "../../theme";
+import { Icon, type IconName } from "../../components/ui";
+import { useSession } from "../../lib/session";
+import { colors as c, shadow } from "../../theme";
 
-const icons: Record<string, IconName> = {
-  today: "grid-outline",
-  plan: "restaurant-outline",
-  training: "barbell-outline",
-  history: "bar-chart-outline",
-  profile: "person-outline",
-};
+const tabs: { name: string; title: string; icon: IconName; on: IconName }[] = [
+  { name: "today", title: "Today", icon: "home-outline", on: "home" },
+  { name: "diary", title: "Diary", icon: "book-outline", on: "book" },
+  {
+    name: "meals",
+    title: "Meals",
+    icon: "restaurant-outline",
+    on: "restaurant",
+  },
+  { name: "train", title: "Train", icon: "barbell-outline", on: "barbell" },
+  {
+    name: "more",
+    title: "More",
+    icon: "person-circle-outline",
+    on: "person-circle",
+  },
+];
+
 export default function TabLayout() {
-  const { ready, state } = useApp();
+  const { ready, user } = useSession();
   const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, 12);
-  if (!ready || state.onboarding !== "complete") return <Redirect href="/" />;
+  if (!ready) return null;
+  if (!user) return <Redirect href="/sign-in" />;
+  const bottom = Math.max(insets.bottom, 10);
   return (
     <Tabs
-      screenOptions={({ route }) => ({
+      screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: c.accent,
+        tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.muted,
         tabBarStyle: {
-          backgroundColor: c.background,
-          borderTopColor: c.border,
-          height: 64 + bottomPadding,
-          paddingTop: 10,
-          paddingBottom: bottomPadding,
+          backgroundColor: c.surface,
+          borderTopWidth: 0,
+          height: 64 + bottom,
+          paddingTop: 8,
+          paddingBottom: bottom,
+          boxShadow: shadow.raised,
         },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: "600" },
-        tabBarIcon: ({ color, focused }) => (
-          <View
-            style={{
-              width: 48,
-              height: 32,
-              borderRadius: 12,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: focused ? c.accentSoft : "transparent",
-            }}
-          >
-            <Icon name={icons[route.name]} color={color} size={21} />
-          </View>
-        ),
-      })}
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
+      }}
     >
-      <Tabs.Screen name="today" options={{ title: "Today" }} />
-      <Tabs.Screen name="plan" options={{ title: "My Plan" }} />
-      <Tabs.Screen name="training" options={{ title: "Workouts" }} />
-      <Tabs.Screen name="history" options={{ title: "History" }} />
-      <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      {tabs.map((t) => (
+        <Tabs.Screen
+          key={t.name}
+          name={t.name}
+          options={{
+            title: t.title,
+            tabBarIcon: ({ color, focused }) => (
+              <View
+                style={{
+                  width: 52,
+                  height: 30,
+                  borderRadius: 15,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: focused ? c.sage : "transparent",
+                }}
+              >
+                <Icon
+                  name={focused ? t.on : t.icon}
+                  color={String(color)}
+                  size={21}
+                />
+              </View>
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }
