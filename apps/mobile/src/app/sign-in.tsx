@@ -1,4 +1,4 @@
-import { Redirect } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -154,6 +154,12 @@ export default function SignIn() {
                   setFields({});
                   setError(null);
                 }}
+              />
+            </View>
+            <View style={{ alignItems: "center", marginTop: 8 }}>
+              <LinkText
+                label="Privacy policy"
+                onPress={() => router.push("/privacy")}
               />
             </View>
           </View>

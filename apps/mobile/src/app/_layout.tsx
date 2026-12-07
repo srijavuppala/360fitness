@@ -59,6 +59,7 @@ export default function RootLayout() {
           >
             <Stack.Screen name="index" />
             <Stack.Screen name="sign-in" />
+            <Stack.Screen name="privacy" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="add-food" options={{ presentation: "modal" }} />
             <Stack.Screen name="goals" options={{ presentation: "modal" }} />

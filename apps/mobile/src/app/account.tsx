@@ -44,6 +44,9 @@ export default function DeleteAccount() {
         This permanently deletes the account for {user?.email} with all of its
         meals, workouts and goals. It can’t be undone.
       </Body>
+      <Body muted>
+        Signed in with Google? Type DELETE instead of a password.
+      </Body>
       <Field
         label="Password"
         value={password}
