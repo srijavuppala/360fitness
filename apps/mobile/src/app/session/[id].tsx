@@ -321,7 +321,10 @@ function Finished({
           </Text>
           <Text style={s.doneSub}>{plan.name}</Text>
           <View style={s.stats}>
-            <Stat value={`${minutes}`} label="minutes" />
+            <Stat
+              value={`${minutes}`}
+              label={minutes === 1 ? "minute" : "minutes"}
+            />
             <Stat value={`${sets}/${totalSets}`} label="sets" />
             <Stat value={`${plan.exercises.length}`} label="moves" />
           </View>

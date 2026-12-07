@@ -6,6 +6,8 @@ export type User = {
   email: string;
   name: string;
   createdAt: string;
+  /** False for accounts that sign in without a password (Google, or the demo sample). */
+  hasPassword?: boolean;
 };
 
 export type Goals = {

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Body, Button, Chip, Field, Notice, Sheet } from "../components/ui";
 import { api } from "../lib/api";
@@ -16,7 +16,12 @@ import { useLoader } from "../lib/useLoader";
 import { colors as c } from "../theme";
 
 export default function AddFood() {
-  const params = useLocalSearchParams<{ date?: string; mealType?: string }>();
+  const params = useLocalSearchParams<{
+    date?: string;
+    mealType?: string;
+    mealId?: string;
+  }>();
+  const mealId = params.mealId || null;
   const date =
     params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
       ? params.date
@@ -34,6 +39,50 @@ export default function AddFood() {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const recent = useLoader(() => api.recentFoods());
+  const [loaded, setLoaded] = useState(!mealId);
+
+  // Editing: fill the form from the saved meal.
+  useEffect(() => {
+    if (!mealId) return;
+    api
+      .meals(date)
+      .then((meals) => {
+        const m = meals.find((x) => x.id === mealId);
+        if (!m) {
+          setFormError("That meal was not found. It may have been removed.");
+          return;
+        }
+        setMealType(m.mealType);
+        setName(m.name);
+        setKcal(String(m.kcal));
+        setProtein(m.proteinG != null ? String(m.proteinG) : "");
+        setCarbs(m.carbsG != null ? String(m.carbsG) : "");
+        setFat(m.fatG != null ? String(m.fatG) : "");
+        setLoaded(true);
+      })
+      .catch((e) =>
+        setFormError(e instanceof ApiError ? e.message : "Couldn't open it."),
+      );
+  }, [mealId, date]);
+
+  const addAgain = async (r: {
+    name: string;
+    kcal: number;
+    proteinG: number | null;
+    carbsG: number | null;
+    fatG: number | null;
+  }) => {
+    if (busy) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      await api.addMeal({ date, mealType, ...r });
+      router.back();
+    } catch (e) {
+      setFormError(e instanceof ApiError ? e.message : "Couldn't add it.");
+      setBusy(false);
+    }
+  };
 
   const save = async () => {
     const calories = parseWhole(kcal);
@@ -51,27 +100,35 @@ export default function AddFood() {
     if (Object.keys(next).length) return;
     setBusy(true);
     setFormError(null);
+    const meal = {
+      date,
+      mealType,
+      name: name.trim(),
+      kcal: calories as number,
+      proteinG: grams.proteinG as number | null,
+      carbsG: grams.carbsG as number | null,
+      fatG: grams.fatG as number | null,
+    };
     try {
-      await api.addMeal({
-        date,
-        mealType,
-        name: name.trim(),
-        kcal: calories as number,
-        proteinG: grams.proteinG as number | null,
-        carbsG: grams.carbsG as number | null,
-        fatG: grams.fatG as number | null,
-      });
+      if (mealId) await api.updateMeal(mealId, meal);
+      else await api.addMeal(meal);
       router.back();
     } catch (e) {
-      setFormError(e instanceof ApiError ? e.message : "Couldn't add it.");
+      setFormError(e instanceof ApiError ? e.message : "Couldn't save it.");
       setBusy(false);
     }
   };
 
   return (
     <Sheet
-      title="Add food"
-      footer={<Button label="Add to diary" onPress={save} busy={busy} />}
+      title={mealId ? "Edit meal" : "Add food"}
+      footer={
+        <Button
+          label={mealId ? "Save changes" : "Add to diary"}
+          onPress={save}
+          busy={busy || !loaded}
+        />
+      }
     >
       <Body muted>{dayLabel(date)}</Body>
       <View style={s.wrap}>
@@ -84,24 +141,20 @@ export default function AddFood() {
           />
         ))}
       </View>
-      {recent.data && recent.data.length ? (
+      {!mealId && recent.data && recent.data.length ? (
         <View style={{ gap: 8 }}>
-          <Text style={s.heading}>Recent</Text>
+          <Text style={s.heading}>Eat it again? Tap to add</Text>
           <View style={s.wrap}>
             {recent.data.map((r) => (
               <Chip
                 key={`${r.name}-${r.kcal}`}
                 label={`${r.name} · ${r.kcal}`}
-                onPress={() => {
-                  setName(r.name);
-                  setKcal(String(r.kcal));
-                  setProtein(r.proteinG != null ? String(r.proteinG) : "");
-                  setCarbs(r.carbsG != null ? String(r.carbsG) : "");
-                  setFat(r.fatG != null ? String(r.fatG) : "");
-                }}
+                accessibilityLabel={`Add ${r.name}, ${r.kcal} calories`}
+                onPress={() => void addAgain(r)}
               />
             ))}
           </View>
+          <Text style={s.heading}>Or add something new</Text>
         </View>
       ) : null}
       <Field

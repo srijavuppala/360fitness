@@ -77,6 +77,8 @@ const serverApi = {
   meals: (date: string) => request<Meal[]>("GET", `/meals?date=${date}`),
   recentFoods: () => request<RecentFood[]>("GET", "/meals/recent"),
   addMeal: (body: NewMeal) => request<Meal>("POST", "/meals", body),
+  updateMeal: (id: string, body: Partial<NewMeal>) =>
+    request<Meal>("PATCH", `/meals/${id}`, body),
   deleteMeal: (id: string) => request<void>("DELETE", `/meals/${id}`),
 
   workouts: () => request<SavedWorkout[]>("GET", "/workouts"),

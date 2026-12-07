@@ -106,11 +106,18 @@ function me(): { user: StoredUser; data: Owned } {
   return { user, data: db.data[user.id] };
 }
 
-const publicUser = ({ id, email, name, createdAt }: StoredUser): User => ({
+const publicUser = ({
   id,
   email,
   name,
   createdAt,
+  pwHash,
+}: StoredUser): User => ({
+  id,
+  email,
+  name,
+  createdAt,
+  hasPassword: Boolean(pwHash),
 });
 
 const strip = <T extends { createdAt: string }>(row: T) => {
@@ -156,7 +163,7 @@ export function sampleData(day: string = today()): Owned {
     const d = addDays(day, -back);
     meals.push(
       meal(d, "breakfast", "Oatmeal with berries", 320, 11, 54, 7, 8),
-      meal(d, "lunch", "Homestyle dal & rice", 510, 18, 82, 11, 13),
+      meal(d, "lunch", "Lentil soup & brown rice", 460, 21, 70, 9, 13),
       back % 2
         ? meal(d, "dinner", "Grilled chicken salad", 450, 38, 18, 24, 19)
         : meal(d, "dinner", "Veggie stir-fry with tofu", 480, 24, 52, 18, 19),
@@ -197,10 +204,10 @@ export function sampleData(day: string = today()): Owned {
     meals,
     workouts: [],
     logs: [
-      log(addDays(day, -5), "Walk to unwind", "t-walk-unwind", 21, "done"),
+      log(addDays(day, -5), "Walk & unwind", "t-walk-unwind", 21, "done"),
       log(addDays(day, -3), "Full-body stretch", "t-full-stretch", 10, "done"),
-      log(addDays(day, -1), "Walk to unwind", "t-walk-unwind", 21, "done"),
-      log(addDays(day, 1), "Gentle yoga", "t-gentle-yoga", 9, "planned"),
+      log(addDays(day, -1), "Walk & unwind", "t-walk-unwind", 21, "done"),
+      log(addDays(day, 1), "Gentle yoga flow", "t-gentle-yoga", 9, "planned"),
     ],
   };
 }
@@ -424,6 +431,22 @@ export const localApi = {
       );
     const meal = { ...body, id: id(), createdAt: new Date().toISOString() };
     data.meals.push(meal);
+    save();
+    return done(strip(meal));
+  },
+
+  updateMeal(mealId: string, body: Partial<NewMeal>): Promise<Meal> {
+    const { data } = me();
+    const meal = data.meals.find((m) => m.id === mealId);
+    if (!meal) return Promise.reject(fail(404, "That meal was not found."));
+    const next = { ...meal, ...body };
+    if (!next.name?.trim() || !(next.kcal >= 0))
+      return Promise.reject(
+        fail(400, "Please check the highlighted fields.", {
+          name: "Add a name and calories",
+        }),
+      );
+    Object.assign(meal, body);
     save();
     return done(strip(meal));
   },

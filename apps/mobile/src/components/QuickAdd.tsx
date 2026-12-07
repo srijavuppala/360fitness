@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../lib/api";
 import { ApiError } from "../lib/http";
 import {
   defaultMealType,
+  mealTypeLabel,
   mealTypes,
   parseWhole,
   starterSuggestions,
@@ -12,22 +13,29 @@ import {
   type Suggestion,
 } from "../lib/nutrition";
 import { colors as c } from "../theme";
-import { Button, Chip, Field, LinkText } from "./ui";
+import { Button, Chip, Field, Icon, LinkText } from "./ui";
 
-/** Inline "+ Add food" panel: tap a suggestion or type a meal and its calories. */
+/**
+ * Inline "+ Add food" panel. Pick the meal, then tap a recent food to log it
+ * in one tap (with Undo), or type a meal and its calories.
+ */
 export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
   const [suggestions, setSuggestions] =
     useState<Suggestion[]>(starterSuggestions);
   const [mealType, setMealType] = useState<MealType>(defaultMealType());
   const [name, setName] = useState("");
   const [kcal, setKcal] = useState("");
-  const [picked, setPicked] = useState<Suggestion | null>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     kcal?: string;
     form?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState<{
+    id: string;
+    name: string;
+    meal: string;
+  } | null>(null);
 
   useEffect(() => {
     api
@@ -47,62 +55,61 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
       .catch(() => undefined);
   }, []);
 
-  const pick = (sug: Suggestion) => {
-    setPicked(sug);
-    setName(sug.name);
-    setKcal(String(sug.kcal));
+  const log = async (food: Suggestion) => {
+    if (busy) return;
+    setBusy(true);
     setErrors({});
+    try {
+      const meal = await api.addMeal({
+        date: day,
+        mealType,
+        name: food.name.trim(),
+        kcal: food.kcal,
+        proteinG: food.proteinG ?? null,
+        carbsG: food.carbsG ?? null,
+        fatG: food.fatG ?? null,
+      });
+      setAdded({ id: meal.id, name: meal.name, meal: mealTypeLabel(mealType) });
+      onAdded();
+      return true;
+    } catch (e) {
+      setErrors({
+        form: e instanceof ApiError ? e.message : "Couldn't add it.",
+      });
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const add = async () => {
+  const addTyped = async () => {
     const calories = parseWhole(kcal);
     const next: typeof errors = {};
     if (!name.trim()) next.name = "Add what you ate";
     if (calories === null) next.kcal = "Add calories as a number";
     setErrors(next);
     if (next.name || next.kcal) return;
-    const same =
-      picked && picked.name === name.trim() && picked.kcal === calories;
-    setBusy(true);
-    try {
-      await api.addMeal({
-        date: day,
-        mealType,
-        name: name.trim(),
-        kcal: calories as number,
-        proteinG: same ? (picked.proteinG ?? null) : null,
-        carbsG: same ? (picked.carbsG ?? null) : null,
-        fatG: same ? (picked.fatG ?? null) : null,
-      });
+    if (await log({ name, kcal: calories as number })) {
       setName("");
       setKcal("");
-      setPicked(null);
-      onAdded();
-    } catch (e) {
-      setErrors({
-        form: e instanceof ApiError ? e.message : "Couldn't add it.",
-      });
-    } finally {
-      setBusy(false);
     }
   };
 
+  const undo = async () => {
+    if (!added) return;
+    try {
+      await api.deleteMeal(added.id);
+      setAdded(null);
+      onAdded();
+    } catch {
+      setErrors({ form: "Couldn't undo it. Remove it from the list below." });
+    }
+  };
+
+  const fromHistory = suggestions !== starterSuggestions;
+
   return (
     <View style={s.panel}>
-      <Text style={s.heading}>
-        {suggestions === starterSuggestions ? "Suggested" : "Recent"}
-      </Text>
-      <View style={s.wrap}>
-        {suggestions.map((sug) => (
-          <Chip
-            key={`${sug.name}-${sug.kcal}`}
-            label={`${sug.name} · ${sug.kcal}`}
-            selected={picked?.name === sug.name && picked.kcal === sug.kcal}
-            onPress={() => pick(sug)}
-            accessibilityLabel={`${sug.name}, ${sug.kcal} calories`}
-          />
-        ))}
-      </View>
       <View style={s.wrap}>
         {mealTypes.map((m) => (
           <Chip
@@ -113,6 +120,36 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
           />
         ))}
       </View>
+      <Text style={s.heading}>
+        {fromHistory ? "Eat it again? Tap to add" : "Ideas: tap to add"}
+      </Text>
+      <View style={s.wrap}>
+        {suggestions.map((sug) => (
+          <Chip
+            key={`${sug.name}-${sug.kcal}`}
+            label={`${sug.name} · ${sug.kcal}`}
+            onPress={() => void log(sug)}
+            accessibilityLabel={`Add ${sug.name}, ${sug.kcal} calories, to ${mealTypeLabel(mealType)}`}
+          />
+        ))}
+      </View>
+      {added ? (
+        <View style={s.added} accessibilityLiveRegion="polite">
+          <Icon name="checkmark-circle" size={18} color={c.primary} />
+          <Text style={s.addedText} numberOfLines={2}>
+            Added {added.name} to {added.meal}.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Undo adding ${added.name}`}
+            hitSlop={8}
+            onPress={undo}
+          >
+            <Text style={s.undo}>Undo</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <Text style={s.heading}>Or type it</Text>
       <View style={s.inputs}>
         <Field
           label="Meal"
@@ -132,11 +169,16 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
           error={errors.kcal}
           style={{ width: 96 }}
           returnKeyType="done"
-          onSubmitEditing={add}
+          onSubmitEditing={addTyped}
         />
       </View>
       {errors.form ? <Text style={s.error}>{errors.form}</Text> : null}
-      <Button label="Add" icon="add" onPress={add} busy={busy} />
+      <Button
+        label={`Add to ${mealTypeLabel(mealType)}`}
+        icon="add"
+        onPress={addTyped}
+        busy={busy}
+      />
       <View style={s.footer}>
         <Text style={s.tip}>
           Tip: tap the mic on your keyboard to say it instead.
@@ -174,4 +216,15 @@ const s = StyleSheet.create({
   error: { fontSize: 13, color: c.danger },
   footer: { gap: 8 },
   tip: { fontSize: 12, color: c.muted },
+  added: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: c.sage,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  addedText: { flex: 1, fontSize: 14, color: c.text },
+  undo: { fontSize: 14, fontWeight: "700", color: c.primary },
 });

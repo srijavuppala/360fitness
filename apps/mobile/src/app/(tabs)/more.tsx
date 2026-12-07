@@ -13,7 +13,7 @@ import {
   Screen,
   Title,
 } from "../../components/ui";
-import { api } from "../../lib/api";
+import { api, DEMO_MODE } from "../../lib/api";
 import { ApiError } from "../../lib/http";
 import { useSession } from "../../lib/session";
 import { useLoader } from "../../lib/useLoader";
@@ -118,10 +118,9 @@ export default function MoreScreen() {
       <Card>
         <CardTitle>About your data</CardTitle>
         <Body muted>
-          Your account, goals, meals and workouts are saved on your 360 Fitness
-          server so you can see them on any phone you sign in on. Nothing is
-          shared with anyone else. This early version is for testing and is not
-          yet set up for medical records (HIPAA).
+          {DEMO_MODE
+            ? "This is a demo. Your account, goals, meals and workouts stay in this browser on this device and are not sent anywhere. Clearing the browser's data removes them. Use made-up data only: the demo is not set up for medical records (HIPAA)."
+            : "Your account, goals, meals and workouts are saved on your 360 Fitness server so you can see them on any phone you sign in on. Nothing is shared with anyone else. This early version is for testing and is not yet set up for medical records (HIPAA)."}
         </Body>
       </Card>
 
