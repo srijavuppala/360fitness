@@ -83,9 +83,12 @@ test("demo mode: the sample account opens with a fresh made-up week each time", 
   assert.ok(s.week.days.some((d) => d.kcal > 0));
   assert.ok((await localApi.recentFoods()).length >= 4);
   await localApi.logout();
+  // Signing out of the sample leaves no made-up data behind.
+  setLocalToken(first.token);
+  await assert.rejects(async () => localApi.me());
 
   const second = await localApi.sample();
-  assert.equal(second.user.id, first.user.id);
+  assert.notEqual(second.user.id, first.user.id);
   setLocalToken(second.token);
   assert.equal((await localApi.summary(day)).eaten.kcal, 570);
   await assert.rejects(localApi.deleteAccount("wrong"));

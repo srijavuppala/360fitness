@@ -64,6 +64,9 @@ export default function TrainScreen() {
   };
 
   const dayLogs = data?.logs.filter((l) => l.date === selected) ?? [];
+  const dayName = selected === today() ? "today" : weekdayShort(selected);
+  const isPlanned = (id: string) =>
+    dayLogs.some((l) => l.refId === id && l.status === "planned");
 
   return (
     <Screen>
@@ -157,7 +160,7 @@ export default function TrainScreen() {
           ))
         ) : (
           <Text style={s.muted}>
-            Nothing planned yet. Start a session now or schedule one below.
+            Nothing planned yet. Start a session now or plan one below.
           </Text>
         )}
         <Button
@@ -194,6 +197,8 @@ export default function TrainScreen() {
             key={w.id}
             plan={w}
             busy={busyId === w.id}
+            dayName={dayName}
+            planned={isPlanned(w.id)}
             onSchedule={() => schedule(w, "custom")}
           />
         ))
@@ -207,6 +212,8 @@ export default function TrainScreen() {
               key={p.id}
               plan={p}
               busy={busyId === p.id}
+              dayName={dayName}
+              planned={isPlanned(p.id)}
               onSchedule={() => schedule(p, "template")}
             />
           ))}

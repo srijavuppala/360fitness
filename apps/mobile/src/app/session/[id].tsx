@@ -89,10 +89,13 @@ function Session({
   const [left, setLeft] = useState<number | null>(stepSeconds(steps[0]));
   const [paused, setPaused] = useState(false);
   const [finishedAt, setFinishedAt] = useState<number | null>(null);
+  // How many steps were finished: all of them, or the ones before "End".
+  const [doneUpTo, setDoneUpTo] = useState(0);
 
   const step = steps[index];
   const goTo = (i: number) => {
     if (i >= steps.length) {
+      setDoneUpTo(steps.length);
       setFinishedAt(Date.now());
       return;
     }
@@ -113,18 +116,30 @@ function Session({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, paused, finishedAt, index]);
 
-  if (finishedAt)
+  if (finishedAt) {
+    const work = steps.filter((x) => x.kind === "work");
+    const doneWork = steps.slice(0, doneUpTo).filter((x) => x.kind === "work");
     return (
       <Finished
         plan={plan}
         isTemplate={isTemplate}
         logId={logId}
         minutes={minutesSpent(startedAt, finishedAt)}
-        sets={steps.slice(0, index + 1).filter((x) => x.kind === "work").length}
-        totalSets={steps.filter((x) => x.kind === "work").length}
+        sets={doneWork.length}
+        totalSets={work.length}
+        moves={new Set(doneWork.map((x) => x.exercise)).size}
+        onResume={
+          doneUpTo < steps.length
+            ? () => {
+                setFinishedAt(null);
+                setPaused(true);
+              }
+            : undefined
+        }
         onClose={onClose}
       />
     );
+  }
 
   const total = stepSeconds(step);
   const timed = left !== null && total !== null;
@@ -141,7 +156,10 @@ function Session({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="End workout"
-            onPress={() => setFinishedAt(Date.now())}
+            onPress={() => {
+              setDoneUpTo(index);
+              setFinishedAt(Date.now());
+            }}
             hitSlop={8}
             style={s.end}
           >
@@ -267,6 +285,8 @@ function Finished({
   minutes,
   sets,
   totalSets,
+  moves,
+  onResume,
   onClose,
 }: {
   plan: WorkoutPlan;
@@ -275,6 +295,9 @@ function Finished({
   minutes: number;
   sets: number;
   totalSets: number;
+  moves: number;
+  /** Set when the workout was ended early, to pick up where it stopped. */
+  onResume?: () => void;
   onClose(): void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -317,7 +340,11 @@ function Finished({
             />
           </View>
           <Text style={s.doneTitle} accessibilityRole="header">
-            {full ? "Workout done. Nice work!" : "Good effort today"}
+            {full
+              ? "Workout done. Nice work!"
+              : sets > 0
+                ? "Good effort today"
+                : "Workout ended"}
           </Text>
           <Text style={s.doneSub}>{plan.name}</Text>
           <View style={s.stats}>
@@ -326,18 +353,35 @@ function Finished({
               label={minutes === 1 ? "minute" : "minutes"}
             />
             <Stat value={`${sets}/${totalSets}`} label="sets" />
-            <Stat value={`${plan.exercises.length}`} label="moves" />
+            <Stat
+              value={
+                full
+                  ? `${plan.exercises.length}`
+                  : `${moves}/${plan.exercises.length}`
+              }
+              label="moves"
+            />
           </View>
         </View>
         {error ? <Notice>{error}</Notice> : null}
       </ScrollView>
       <View style={s.footer}>
-        <Button
-          label={logId ? "Mark it done" : "Save to today"}
-          icon="checkmark"
-          onPress={save}
-          busy={busy}
-        />
+        {sets > 0 ? (
+          <Button
+            label={logId ? "Mark it done" : "Save to today"}
+            icon="checkmark"
+            onPress={save}
+            busy={busy}
+          />
+        ) : null}
+        {onResume ? (
+          <Button
+            label="Keep going"
+            icon="play"
+            kind={sets > 0 ? "secondary" : "primary"}
+            onPress={onResume}
+          />
+        ) : null}
         <Button label="Don’t save" kind="ghost" onPress={onClose} />
       </View>
     </>

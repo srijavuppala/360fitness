@@ -319,7 +319,18 @@ export const localApi = {
 
   logout() {
     const db = load();
+    const uid = token ? db.sessions[token] : undefined;
     if (token) delete db.sessions[token];
+    // The sample is made up and starts fresh each time: leave nothing behind.
+    const sample = db.users.find(
+      (u) => u.id === uid && u.email === SAMPLE_EMAIL,
+    );
+    if (sample) {
+      db.users = db.users.filter((u) => u.id !== sample.id);
+      delete db.data[sample.id];
+      for (const [t, owner] of Object.entries(db.sessions))
+        if (owner === sample.id) delete db.sessions[t];
+    }
     save();
     return done(undefined as void);
   },
