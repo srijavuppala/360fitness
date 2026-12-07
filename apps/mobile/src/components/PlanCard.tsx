@@ -15,10 +15,16 @@ export function PlanCard({
   plan,
   onSchedule,
   busy,
+  dayName,
+  planned,
 }: {
   plan: WorkoutPlan;
   onSchedule(): void;
   busy?: boolean;
+  /** The selected day, as the button says it: "today" or "Tue". */
+  dayName: string;
+  /** Already on the plan for that day. */
+  planned?: boolean;
 }) {
   const muscles = musclesOf(plan.exercises);
   return (
@@ -55,13 +61,18 @@ export function PlanCard({
         </View>
         <View style={{ flex: 1 }}>
           <Button
-            label="Schedule"
-            icon="calendar-outline"
+            label={planned ? "Planned" : `Plan for ${dayName}`}
+            icon={planned ? "checkmark" : "calendar-outline"}
             kind="secondary"
             small
             busy={busy}
+            disabled={planned}
             onPress={onSchedule}
-            accessibilityLabel={`Schedule ${plan.name}`}
+            accessibilityLabel={
+              planned
+                ? `${plan.name} is planned for ${dayName}`
+                : `Plan ${plan.name} for ${dayName}`
+            }
           />
         </View>
       </View>
