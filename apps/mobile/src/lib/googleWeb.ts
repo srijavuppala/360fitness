@@ -15,7 +15,7 @@ export const GOOGLE_WEB_CLIENT_ID =
  */
 const GOOGLE_ORIGINS: string[] = String(
   process.env.EXPO_PUBLIC_GOOGLE_ORIGINS ??
-  "https://360fitness-mobile.vercel.app,http://localhost:8081"
+    "https://360fitness-mobile.vercel.app,http://localhost:8081",
 )
   .split(",")
   .map((o: string) => o.trim())
