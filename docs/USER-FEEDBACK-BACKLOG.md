@@ -24,4 +24,4 @@ Captured October 10, 2026 from the supplied checklist. These are development req
 2. Deliver U03/U08 onboarding changes and U02 meal suggestions; complete U12/U13 alongside those screens.
 3. Define U09/U10, then implement budget recommendations and wearable integrations with verified providers.
 
-Use one GitHub PR per coherent fix, referencing its U-ID. Include frontend behavior, service contract, migration/rules impact and acceptance evidence. These requirements supplement [the full feature audit](FEATURE-COVERAGE-AUDIT.md) and [the multi-user testing guide](expo-and-app-users.md).
+Use one GitHub PR per coherent fix, referencing its U-ID. Include frontend behavior, service contract, migration/rules impact and acceptance evidence. The feature audit and multi-user testing guide this list referred to were removed with the pre-MVP app; they are in the git history at commit `0dc3d22`.

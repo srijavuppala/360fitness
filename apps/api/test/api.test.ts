@@ -1,0 +1,351 @@
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { after, before, describe, it } from "node:test";
+import { createApp, weekOf } from "../src/app.ts";
+import { openDb } from "../src/db.ts";
+
+const db = openDb(":memory:");
+const server = createApp(db, { authLimit: 1000 }).listen(0);
+let base = "";
+
+before(() => {
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+after(() => {
+  server.close();
+  db.close();
+});
+
+async function call(
+  method: string,
+  path: string,
+  { token, body }: { token?: string; body?: unknown } = {},
+) {
+  const res = await fetch(base + path, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : undefined };
+}
+
+async function signUp(email: string, name = "Test") {
+  const res = await call("POST", "/auth/register", {
+    body: { email, password: "correct horse", name },
+  });
+  assert.equal(res.status, 201);
+  return res.body.token as string;
+}
+
+describe("accounts", () => {
+  it("registers, signs in and signs out", async () => {
+    const token = await signUp("Sam@Example.com", "Sam");
+    const me = await call("GET", "/me", { token });
+    assert.equal(me.body.email, "sam@example.com");
+
+    const dup = await call("POST", "/auth/register", {
+      body: { email: "sam@example.com", password: "another one", name: "Sam" },
+    });
+    assert.equal(dup.status, 409);
+
+    const bad = await call("POST", "/auth/login", {
+      body: { email: "sam@example.com", password: "wrong pass" },
+    });
+    assert.equal(bad.status, 401);
+
+    const login = await call("POST", "/auth/login", {
+      body: { email: "SAM@example.com", password: "correct horse" },
+    });
+    assert.equal(login.status, 200);
+    assert.equal(login.body.user.name, "Sam");
+
+    assert.equal((await call("POST", "/auth/logout", { token })).status, 204);
+    assert.equal((await call("GET", "/me", { token })).status, 401);
+    assert.equal(
+      (await call("GET", "/me", { token: login.body.token })).status,
+      200,
+    );
+  });
+
+  it("rejects requests without a token and bad input", async () => {
+    assert.equal((await call("GET", "/goals")).status, 401);
+    const weak = await call("POST", "/auth/register", {
+      body: { email: "not-an-email", password: "short", name: "" },
+    });
+    assert.equal(weak.status, 400);
+    assert.ok(weak.body.fields.email);
+    assert.ok(weak.body.fields.password);
+  });
+
+  it("stores passwords and tokens only as hashes", async () => {
+    const token = await signUp("hash@example.com");
+    const user = db
+      .prepare("SELECT password_hash FROM users WHERE email = ?")
+      .get("hash@example.com") as { password_hash: string };
+    assert.ok(user.password_hash.startsWith("scrypt$"));
+    assert.ok(!user.password_hash.includes("correct horse"));
+    const tokens = db.prepare("SELECT token_hash FROM auth_tokens").all() as {
+      token_hash: string;
+    }[];
+    assert.ok(tokens.every((t) => t.token_hash !== token));
+  });
+});
+
+describe("goals, meals and summary", () => {
+  it("starts with default goals and saves new ones", async () => {
+    const token = await signUp("goals@example.com");
+    const goals = await call("GET", "/goals", { token });
+    assert.equal(goals.body.kcal, 2000);
+    const saved = await call("PUT", "/goals", {
+      token,
+      body: {
+        kcal: 1800,
+        proteinG: 120,
+        carbsG: 180,
+        fatG: 60,
+        workoutsPerWeek: 4,
+        note: "Set with Dr. Rao",
+      },
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.workoutsPerWeek, 4);
+    assert.equal(saved.body.note, "Set with Dr. Rao");
+  });
+
+  it("logs meals per day and totals them for Today", async () => {
+    const token = await signUp("meals@example.com");
+    const date = "2026-12-07";
+    const a = await call("POST", "/meals", {
+      token,
+      body: {
+        date,
+        mealType: "lunch",
+        name: "Dal & rice",
+        kcal: 510,
+        proteinG: 18,
+      },
+    });
+    assert.equal(a.status, 201);
+    await call("POST", "/meals", {
+      token,
+      body: {
+        date,
+        mealType: "snack",
+        name: "Greek yogurt",
+        kcal: 220,
+        proteinG: 15.5,
+      },
+    });
+    await call("POST", "/meals", {
+      token,
+      body: {
+        date: "2026-12-08",
+        mealType: "breakfast",
+        name: "Oats",
+        kcal: 300,
+      },
+    });
+
+    const list = await call("GET", `/meals?date=${date}`, { token });
+    assert.deepEqual(
+      list.body.map((m: { name: string }) => m.name),
+      ["Dal & rice", "Greek yogurt"],
+    );
+
+    const edited = await call("PATCH", `/meals/${a.body.id}`, {
+      token,
+      body: { kcal: 480 },
+    });
+    assert.equal(edited.body.kcal, 480);
+    assert.equal(edited.body.name, "Dal & rice");
+
+    const summary = await call("GET", `/summary?date=${date}`, { token });
+    assert.equal(summary.body.eaten.kcal, 700);
+    assert.equal(summary.body.eaten.proteinG, 33.5);
+    assert.equal(summary.body.mealsCount, 2);
+    assert.equal(summary.body.week.from, "2026-12-07");
+    assert.equal(summary.body.week.days[1].kcal, 300);
+
+    const recent = await call("GET", "/meals/recent", { token });
+    assert.equal(recent.body.length, 3);
+
+    assert.equal(
+      (await call("DELETE", `/meals/${a.body.id}`, { token })).status,
+      204,
+    );
+    const after = await call("GET", `/meals?date=${date}`, { token });
+    assert.equal(after.body.length, 1);
+  });
+
+  it("rejects bad dates and meal types", async () => {
+    const token = await signUp("bad@example.com");
+    const res = await call("POST", "/meals", {
+      token,
+      body: { date: "2026-02-30", mealType: "brunch", name: "x", kcal: 1 },
+    });
+    assert.equal(res.status, 400);
+    assert.ok(res.body.fields.date);
+    assert.ok(res.body.fields.mealType);
+  });
+});
+
+describe("workouts", () => {
+  it("saves custom workouts and tracks planned and done sessions", async () => {
+    const token = await signUp("train@example.com");
+    const created = await call("POST", "/workouts", {
+      token,
+      body: {
+        name: "Lunch break strength",
+        goal: "build-muscle",
+        place: "home",
+        minutes: 25,
+        exercises: [
+          { name: "Chair squat", muscle: "Legs", sets: 3, reps: 10 },
+          { name: "Plank", muscle: "Core", sets: 2, seconds: 30 },
+        ],
+      },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.exercises.length, 2);
+    assert.equal((await call("GET", "/workouts", { token })).body.length, 1);
+
+    const planned = await call("POST", "/workout-logs", {
+      token,
+      body: {
+        date: "2026-12-09",
+        title: "Lunch break strength",
+        minutes: 25,
+        source: "custom",
+        refId: created.body.id,
+        status: "planned",
+      },
+    });
+    assert.equal(planned.body.doneAt, null);
+    const done = await call("PATCH", `/workout-logs/${planned.body.id}`, {
+      token,
+      body: { status: "done" },
+    });
+    assert.equal(done.body.status, "done");
+    assert.ok(done.body.doneAt);
+
+    await call("POST", "/workout-logs", {
+      token,
+      body: {
+        date: "2026-12-10",
+        title: "Walk",
+        minutes: 30,
+        source: "quick",
+        status: "planned",
+      },
+    });
+    const range = await call(
+      "GET",
+      "/workout-logs?from=2026-12-07&to=2026-12-13",
+      { token },
+    );
+    assert.equal(range.body.length, 2);
+
+    const summary = await call("GET", "/summary?date=2026-12-09", { token });
+    assert.equal(summary.body.workoutsDone, 1);
+    assert.equal(summary.body.week.workoutsDone, 1);
+    assert.equal(summary.body.week.workoutsPlanned, 1);
+    assert.equal(summary.body.week.target, 3);
+  });
+});
+
+describe("privacy between accounts", () => {
+  it("never shows or changes another person's data", async () => {
+    const ana = await signUp("ana@example.com", "Ana");
+    const ben = await signUp("ben@example.com", "Ben");
+    const meal = await call("POST", "/meals", {
+      token: ana,
+      body: { date: "2026-12-07", mealType: "dinner", name: "Soup", kcal: 350 },
+    });
+    assert.equal(
+      (await call("GET", "/meals?date=2026-12-07", { token: ben })).body.length,
+      0,
+    );
+    assert.equal(
+      (
+        await call("PATCH", `/meals/${meal.body.id}`, {
+          token: ben,
+          body: { kcal: 1 },
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (await call("DELETE", `/meals/${meal.body.id}`, { token: ben })).status,
+      404,
+    );
+    assert.equal(
+      (await call("GET", "/summary?date=2026-12-07", { token: ben })).body.eaten
+        .kcal,
+      0,
+    );
+    assert.equal(
+      (await call("GET", "/meals?date=2026-12-07", { token: ana })).body.length,
+      1,
+    );
+  });
+
+  it("deletes an account and all of its data", async () => {
+    const token = await signUp("leaving@example.com");
+    await call("POST", "/meals", {
+      token,
+      body: {
+        date: "2026-12-07",
+        mealType: "dinner",
+        name: "Pasta",
+        kcal: 600,
+      },
+    });
+    const wrong = await call("DELETE", "/me", {
+      token,
+      body: { password: "nope nope" },
+    });
+    assert.equal(wrong.status, 403);
+    const gone = await call("DELETE", "/me", {
+      token,
+      body: { password: "correct horse" },
+    });
+    assert.equal(gone.status, 204);
+    assert.equal((await call("GET", "/me", { token })).status, 401);
+    const left = db
+      .prepare(
+        "SELECT (SELECT COUNT(*) FROM meals m JOIN users u ON u.id = m.user_id WHERE u.email = ?) AS n",
+      )
+      .get("leaving@example.com") as { n: number };
+    assert.equal(left.n, 0);
+    const orphans = db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM meals WHERE user_id NOT IN (SELECT id FROM users)",
+      )
+      .get() as { n: number };
+    assert.equal(orphans.n, 0);
+  });
+});
+
+describe("weekOf", () => {
+  it("returns the Monday-to-Sunday week", () => {
+    assert.deepEqual(weekOf("2026-12-07"), {
+      from: "2026-12-07",
+      to: "2026-12-13",
+      days: [
+        "2026-12-07",
+        "2026-12-08",
+        "2026-12-09",
+        "2026-12-10",
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+      ],
+    });
+    assert.equal(weekOf("2026-12-13").from, "2026-12-07");
+    assert.equal(weekOf("2027-01-01").from, "2026-12-28");
+  });
+});

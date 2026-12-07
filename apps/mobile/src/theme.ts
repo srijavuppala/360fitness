@@ -1,16 +1,21 @@
+/** Colors and spacing taken from the Lovable layout (sage and forest green on warm off-white). */
 export const colors = {
-  background: "#F6F7F2",
+  background: "#F3F4EE",
   surface: "#FFFFFF",
-  elevated: "#EDF0E5",
-  border: "#DDE3D5",
-  text: "#243126",
-  muted: "#63705F",
-  accent: "#426337",
-  accentSoft: "#E4EDD6",
-  green: "#426B3D",
-  blue: "#456989",
-  orange: "#93603E",
-  danger: "#AD4435",
-  onAccent: "#FFFFFF",
+  border: "#E6E8DF",
+  primary: "#4A5D3A",
+  primaryPressed: "#3C4C2F",
+  onPrimary: "#FFFFFF",
+  sage: "#E2E9D5",
+  text: "#1E2419",
+  muted: "#6B7065",
+  track: "#ECEDE6",
+  protein: "#4A5D3A",
+  carbs: "#A3B57E",
+  fat: "#C9A66B",
+  danger: "#A8442F",
+  figure: "#DDE2D7",
 };
-export const radius = { card: 24, button: 16, small: 12 };
+
+export const radius = { card: 20, pill: 999, field: 14 };
+export const space = { screen: 20, card: 18, gap: 14 };

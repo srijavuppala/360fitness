@@ -1,0 +1,84 @@
+import { z } from "zod";
+
+const isRealDate = (value: string) => {
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+};
+
+/** A calendar day in the person's own time zone, as YYYY-MM-DD. */
+export const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date")
+  .refine(isRealDate, "Use a real date");
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const grams = z.number().min(0).max(1000).nullable().optional();
+
+export const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+export const password = z.string().min(8, "Use at least 8 characters").max(200);
+
+export const registerBody = z.object({
+  email,
+  password,
+  name: text(60),
+});
+export const loginBody = z.object({
+  email,
+  password: z.string().min(1).max(200),
+});
+export const deleteAccountBody = z.object({
+  password: z.string().min(1).max(200),
+});
+export const profileBody = z.object({ name: text(60) });
+
+export const goalsBody = z.object({
+  kcal: z.number().int().min(800).max(6000),
+  proteinG: z.number().int().min(0).max(400),
+  carbsG: z.number().int().min(0).max(800),
+  fatG: z.number().int().min(0).max(300),
+  workoutsPerWeek: z.number().int().min(0).max(14),
+  note: z.string().trim().max(280).nullable().optional(),
+});
+
+export const mealTypes = ["breakfast", "lunch", "dinner", "snack"] as const;
+export const mealBody = z.object({
+  date: day,
+  mealType: z.enum(mealTypes),
+  name: text(80),
+  kcal: z.number().int().min(0).max(5000),
+  proteinG: grams,
+  carbsG: grams,
+  fatG: grams,
+});
+export const mealPatch = mealBody.partial();
+
+export const exercise = z.object({
+  name: text(80),
+  muscle: z.string().trim().max(40).optional(),
+  sets: z.number().int().min(1).max(20),
+  reps: z.number().int().min(1).max(200).optional(),
+  seconds: z.number().int().min(5).max(7200).optional(),
+  tip: z.string().trim().max(200).optional(),
+});
+export const workoutBody = z.object({
+  name: text(60),
+  goal: z.enum(["build-muscle", "get-stronger", "move-unwind"]),
+  place: z.enum(["home", "gym", "outdoors"]),
+  minutes: z.number().int().min(5).max(240),
+  exercises: z.array(exercise).min(1).max(20),
+});
+
+export const workoutLogBody = z.object({
+  date: day,
+  title: text(80),
+  minutes: z.number().int().min(1).max(600),
+  source: z.enum(["template", "custom", "quick"]),
+  refId: z.string().trim().max(80).nullable().optional(),
+  status: z.enum(["planned", "done"]),
+});
+export const workoutLogPatch = workoutLogBody
+  .pick({ date: true, title: true, minutes: true, status: true })
+  .partial();
+
+export const dateQuery = z.object({ date: day });
+export const rangeQuery = z.object({ from: day, to: day });
