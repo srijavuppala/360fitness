@@ -2,25 +2,33 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityTile } from "../../components/ActivityTile";
 import { BodyFigures } from "../../components/BodyFigure";
 import { Button, Chip, Icon, Loading, Notice } from "../../components/ui";
 import { api } from "../../lib/api";
-import { today } from "../../lib/dates";
+import { dayLabel, today } from "../../lib/dates";
 import { ApiError } from "../../lib/http";
 import { useLoader } from "../../lib/useLoader";
 import {
+  activityOf,
   areasFor,
   findTemplate,
   musclesOf,
-  placeLabel,
+  planWhere,
   setLabel,
   totalSets,
   type WorkoutPlan,
 } from "../../lib/workouts";
-import { colors as c } from "../../theme";
+import { colors as c, radius, shadow } from "../../theme";
 
 export default function WorkoutDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; date?: string }>();
+  const id = params.id;
+  const day =
+    params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
+      ? params.date
+      : today();
+  const isToday = day === today();
   const template = findTemplate(id);
   const saved = useLoader(
     async () =>
@@ -38,14 +46,18 @@ export default function WorkoutDetail() {
     setError(null);
     try {
       await api.addWorkoutLog({
-        date: today(),
+        date: day,
         title: plan.name,
         minutes: plan.minutes,
         source: template ? "template" : "custom",
         refId: plan.id,
         status: "planned",
       });
-      setMessage("Added to today. Mark it done on Today when you finish.");
+      setMessage(
+        isToday
+          ? "Added to today. Start it whenever you’re ready."
+          : `Added to ${dayLabel(day)}.`,
+      );
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't add it.");
     } finally {
@@ -93,16 +105,21 @@ export default function WorkoutDetail() {
           )
         ) : (
           <>
-            <Text style={s.title} accessibilityRole="header">
-              {plan.name}
-            </Text>
-            <View style={s.meta}>
-              <Meta icon="time-outline" text={`${plan.minutes} min`} />
-              <Meta
-                icon="list-outline"
-                text={`${plan.exercises.length} exercises · ${totalSets(plan.exercises)} sets`}
-              />
-              <Meta icon="location-outline" text={placeLabel[plan.place]} />
+            <View style={s.hero}>
+              <ActivityTile activity={activityOf(plan)} size={60} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={s.title} accessibilityRole="header">
+                  {plan.name}
+                </Text>
+                <View style={s.meta}>
+                  <Meta icon="time-outline" text={`${plan.minutes} min`} />
+                  <Meta
+                    icon="list-outline"
+                    text={`${plan.exercises.length} moves · ${totalSets(plan.exercises)} sets`}
+                  />
+                  <Meta icon="location-outline" text={planWhere(plan)} />
+                </View>
+              </View>
             </View>
             <View style={s.panel}>
               <Text style={s.eyebrow}>YOU’LL WORK</Text>
@@ -113,21 +130,24 @@ export default function WorkoutDetail() {
                 ))}
               </View>
             </View>
-            {plan.exercises.map((e, i) => (
-              <View key={`${e.name}-${i}`} style={s.exercise}>
-                <View style={s.number}>
-                  <Text style={s.numberText}>{i + 1}</Text>
-                </View>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text style={s.exName}>{e.name}</Text>
-                  {e.muscle ? <Text style={s.exMuscle}>{e.muscle}</Text> : null}
-                  <View style={s.chips}>
-                    <Chip label={setLabel(e)} />
+            <Text style={s.section}>The moves</Text>
+            <View style={s.list}>
+              {plan.exercises.map((e, i) => (
+                <View
+                  key={`${e.name}-${i}`}
+                  style={[s.exercise, i > 0 && s.divider]}
+                >
+                  <View style={s.number}>
+                    <Text style={s.numberText}>{i + 1}</Text>
                   </View>
-                  {e.tip ? <Text style={s.tip}>{e.tip}</Text> : null}
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={s.exName}>{e.name}</Text>
+                    {e.tip ? <Text style={s.tip}>{e.tip}</Text> : null}
+                  </View>
+                  <Text style={s.sets}>{setLabel(e)}</Text>
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>
             {!template ? (
               <Button
                 label="Delete this workout"
@@ -151,7 +171,13 @@ export default function WorkoutDetail() {
             }
           />
           <Button
-            label={message ? "Added to today" : "Add to today"}
+            label={
+              message
+                ? "Added"
+                : isToday
+                  ? "Add to today"
+                  : `Add to ${dayLabel(day)}`
+            }
             kind="secondary"
             icon="add"
             onPress={addToToday}
@@ -195,16 +221,42 @@ const s = StyleSheet.create({
     alignSelf: "flex-start",
   },
   backText: { color: c.primary, fontWeight: "700", fontSize: 15 },
+  hero: { flexDirection: "row", alignItems: "center", gap: 14 },
   title: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "800",
     color: c.text,
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   },
-  meta: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
+  meta: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   metaText: { fontSize: 14, color: c.muted },
-  panel: { backgroundColor: c.sage, borderRadius: 20, padding: 16, gap: 12 },
+  panel: {
+    backgroundColor: c.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: c.border,
+    padding: 16,
+    gap: 12,
+    boxShadow: shadow.card,
+  },
+  section: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: c.text,
+    letterSpacing: -0.3,
+    marginTop: 4,
+  },
+  list: {
+    backgroundColor: c.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: c.border,
+    paddingHorizontal: 14,
+    boxShadow: shadow.card,
+  },
+  divider: { borderTopWidth: 1, borderTopColor: c.border },
+  sets: { fontSize: 13, fontWeight: "700", color: c.primary },
   eyebrow: {
     fontSize: 12,
     fontWeight: "800",
@@ -214,31 +266,26 @@ const s = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   exercise: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 12,
-    backgroundColor: c.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: c.border,
-    padding: 14,
+    paddingVertical: 14,
   },
   number: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: c.primary,
+    backgroundColor: c.sage,
     alignItems: "center",
     justifyContent: "center",
   },
-  numberText: { color: c.onPrimary, fontWeight: "800" },
-  exName: { fontSize: 16, fontWeight: "700", color: c.text },
-  exMuscle: { fontSize: 13, color: c.muted },
-  tip: { fontSize: 13, color: c.muted, fontStyle: "italic" },
+  numberText: { color: c.primary, fontWeight: "800" },
+  exName: { fontSize: 15, fontWeight: "700", color: c.text },
+  tip: { fontSize: 13, color: c.muted, lineHeight: 18 },
   footer: {
     padding: 16,
     gap: 8,
-    borderTopWidth: 1,
-    borderTopColor: c.border,
-    backgroundColor: c.background,
+    backgroundColor: c.surface,
+    boxShadow: "0px -6px 18px rgba(28, 40, 24, 0.06)",
   },
   message: { color: c.primary, fontWeight: "600", textAlign: "center" },
 });

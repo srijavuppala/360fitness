@@ -1,16 +1,16 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  areasFor,
+  activityOf,
   musclesOf,
   planMeta,
   type WorkoutPlan,
 } from "../lib/workouts";
-import { colors as c } from "../theme";
-import { BodyFigure } from "./BodyFigure";
-import { Button } from "./ui";
+import { colors as c, radius, shadow } from "../theme";
+import { ActivityTile } from "./ActivityTile";
+import { Button, Icon } from "./ui";
 
-/** A workout you can open or put on the selected day. */
+/** A workout you can open, start now or put on the selected day. */
 export function PlanCard({
   plan,
   onSchedule,
@@ -31,24 +31,40 @@ export function PlanCard({
         }
         style={({ pressed }) => [s.main, pressed && { opacity: 0.7 }]}
       >
-        <View style={s.figure}>
-          <BodyFigure areas={areasFor(muscles)} height={72} />
-        </View>
+        <ActivityTile activity={activityOf(plan)} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={s.name}>{plan.name}</Text>
           <Text style={s.meta}>{planMeta(plan)}</Text>
-          <Text style={s.muscles}>{muscles.join(" · ")}</Text>
+          <Text style={s.muscles} numberOfLines={1}>
+            {muscles.join(" · ")}
+          </Text>
         </View>
+        <Icon name="chevron-forward" size={18} color={c.faint} />
       </Pressable>
-      <Button
-        label="Schedule"
-        icon="add"
-        kind="secondary"
-        small
-        busy={busy}
-        onPress={onSchedule}
-        accessibilityLabel={`Schedule ${plan.name}`}
-      />
+      <View style={s.actions}>
+        <View style={{ flex: 1 }}>
+          <Button
+            label="Start"
+            icon="play"
+            small
+            onPress={() =>
+              router.push(`/session/${encodeURIComponent(plan.id)}`)
+            }
+            accessibilityLabel={`Start ${plan.name}`}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button
+            label="Schedule"
+            icon="calendar-outline"
+            kind="secondary"
+            small
+            busy={busy}
+            onPress={onSchedule}
+            accessibilityLabel={`Schedule ${plan.name}`}
+          />
+        </View>
+      </View>
     </View>
   );
 }
@@ -56,22 +72,21 @@ export function PlanCard({
 const s = StyleSheet.create({
   card: {
     backgroundColor: c.surface,
-    borderRadius: 20,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: c.border,
-    padding: 14,
-    gap: 12,
+    padding: 16,
+    gap: 14,
+    boxShadow: shadow.card,
   },
   main: { flexDirection: "row", gap: 14, alignItems: "center" },
-  figure: {
-    width: 64,
-    height: 80,
-    borderRadius: 14,
-    backgroundColor: c.background,
-    alignItems: "center",
-    justifyContent: "center",
+  name: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: c.text,
+    letterSpacing: -0.2,
   },
-  name: { fontSize: 16, fontWeight: "700", color: c.text },
   meta: { fontSize: 13, color: c.muted },
-  muscles: { fontSize: 12, color: c.primary, fontWeight: "600" },
+  muscles: { fontSize: 12, color: c.primary, fontWeight: "700" },
+  actions: { flexDirection: "row", gap: 10 },
 });

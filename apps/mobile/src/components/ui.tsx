@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSession } from "../lib/session";
-import { colors as c, radius, space } from "../theme";
+import { colors as c, radius, shadow, space } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -205,6 +205,7 @@ export function Button({
         small && s.buttonSmall,
         kind === "primary" && {
           backgroundColor: pressed ? c.primaryPressed : c.primary,
+          boxShadow: disabled || busy ? undefined : shadow.button,
         },
         kind === "secondary" && {
           backgroundColor: pressed ? c.border : c.sage,
@@ -214,7 +215,7 @@ export function Button({
           paddingHorizontal: 8,
         },
         kind === "danger" && {
-          backgroundColor: pressed ? "#F3E2DD" : "transparent",
+          backgroundColor: pressed ? c.dangerSoft : "transparent",
           borderWidth: 1,
           borderColor: c.danger,
         },
@@ -255,7 +256,7 @@ export function Chip({
   );
   if (!onPress)
     return (
-      <View style={[s.chip, selected && { backgroundColor: c.primary }]}>
+      <View style={[s.chip, s.chipStatic, selected && s.chipOn]}>
         {content}
       </View>
     );
@@ -267,7 +268,7 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [
         s.chip,
-        selected && { backgroundColor: c.primary },
+        selected && s.chipOn,
         pressed && { opacity: 0.7 },
       ]}
     >
@@ -287,7 +288,7 @@ export function Field({
     <View style={[{ gap: 6 }, style as StyleProp<ViewStyle>]}>
       <Text style={s.label}>{label}</Text>
       <TextInput
-        placeholderTextColor="#9AA094"
+        placeholderTextColor={c.faint}
         accessibilityLabel={label}
         {...input}
         style={[s.input, !!error && { borderColor: c.danger }]}
@@ -381,24 +382,26 @@ const s = StyleSheet.create({
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
   leaf: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     backgroundColor: c.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   brandText: {
-    fontSize: 18,
-    fontWeight: "700",
+    fontSize: 17,
+    fontWeight: "800",
     color: c.text,
     letterSpacing: -0.3,
   },
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: c.sage,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -409,17 +412,22 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.screen,
     paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: c.border,
   },
-  sheetTitle: { fontSize: 20, fontWeight: "700", color: c.text },
+  sheetTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: c.text,
+    letterSpacing: -0.4,
+  },
   close: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
   },
   sheetBody: {
     padding: space.screen,
@@ -432,22 +440,23 @@ const s = StyleSheet.create({
   footer: {
     padding: space.screen,
     paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: c.border,
-    backgroundColor: c.background,
+    gap: 8,
+    backgroundColor: c.surface,
+    boxShadow: "0px -6px 18px rgba(28, 40, 24, 0.06)",
   },
   eyebrow: {
     fontSize: 12,
     fontWeight: "700",
-    letterSpacing: 1.2,
-    color: c.primary,
+    letterSpacing: 1.1,
+    color: c.muted,
     textTransform: "uppercase",
+    marginBottom: -8,
   },
   title: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: "800",
     color: c.text,
-    letterSpacing: -0.6,
+    letterSpacing: -0.8,
   },
   body: { fontSize: 15, lineHeight: 22, color: c.text },
   card: {
@@ -457,6 +466,7 @@ const s = StyleSheet.create({
     borderColor: c.border,
     padding: space.card,
     gap: 12,
+    boxShadow: shadow.card,
   },
   cardTitleRow: {
     flexDirection: "row",
@@ -464,24 +474,33 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  cardTitle: { fontSize: 17, fontWeight: "700", color: c.text },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: c.text,
+    letterSpacing: -0.2,
+  },
   button: {
-    minHeight: 48,
-    paddingHorizontal: 18,
+    minHeight: 52,
+    paddingHorizontal: 20,
     borderRadius: radius.pill,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
-  buttonSmall: { minHeight: 36, paddingHorizontal: 14 },
+  buttonSmall: { minHeight: 38, paddingHorizontal: 14 },
   buttonText: { fontSize: 16, fontWeight: "700" },
   chip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.pill,
-    backgroundColor: c.sage,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
   },
+  chipStatic: { backgroundColor: c.surfaceAlt, borderColor: c.surfaceAlt },
+  chipOn: { backgroundColor: c.primary, borderColor: c.primary },
   chipText: { fontSize: 13, fontWeight: "600", color: c.primary },
   label: { fontSize: 13, fontWeight: "600", color: c.muted },
   input: {
@@ -490,7 +509,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
     backgroundColor: c.surface,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     fontSize: 16,
     color: c.text,
   },
@@ -504,7 +523,7 @@ const s = StyleSheet.create({
   },
   fill: { height: 8, borderRadius: 4 },
   notice: {
-    backgroundColor: "#F6E9E4",
+    backgroundColor: c.dangerSoft,
     borderRadius: radius.field,
     padding: 14,
     gap: 6,
