@@ -9,7 +9,6 @@ const store = new Map<string, string>();
   removeItem: (k: string) => void store.delete(k),
 };
 
-
 test("demo mode: sign up, log a meal and a workout, see the day's summary", async () => {
   const { token, user } = await localApi.register({
     name: "Alex",
