@@ -4,7 +4,7 @@
  * workouts without a server. Everything stays in this browser's storage.
  * Demo only: never use it for real health data.
  */
-import { weekDays } from "./dates";
+import { addDays, today, weekDays } from "./dates";
 import { verifyGoogleToken } from "./googleWeb";
 import { ApiError } from "./http";
 import type {
@@ -32,6 +32,9 @@ type Db = {
   sessions: Record<string, string>;
   data: Record<string, Owned>;
 };
+
+/** The made-up account behind "Look around with sample data". */
+export const SAMPLE_EMAIL = "sample@360fitness.demo";
 
 const DEFAULT_GOALS: Goals = {
   kcal: 2000,
@@ -124,6 +127,84 @@ function startSession(user: StoredUser) {
   return { token: t, user: publicUser(user) };
 }
 
+/** A week of made-up meals and workouts, ending today, for the sample account. */
+export function sampleData(day: string = today()): Owned {
+  const stamp = (d: string, hour: number) =>
+    `${d}T${String(hour).padStart(2, "0")}:00:00.000Z`;
+  const meal = (
+    d: string,
+    mealType: Meal["mealType"],
+    name: string,
+    kcal: number,
+    p: number | null,
+    c: number | null,
+    f: number | null,
+    hour: number,
+  ) => ({
+    id: id(),
+    date: d,
+    mealType,
+    name,
+    kcal,
+    proteinG: p,
+    carbsG: c,
+    fatG: f,
+    createdAt: stamp(d, hour),
+  });
+  const meals: Owned["meals"] = [];
+  for (let back = 6; back >= 1; back--) {
+    const d = addDays(day, -back);
+    meals.push(
+      meal(d, "breakfast", "Oatmeal with berries", 320, 11, 54, 7, 8),
+      meal(d, "lunch", "Homestyle dal & rice", 510, 18, 82, 11, 13),
+      back % 2
+        ? meal(d, "dinner", "Grilled chicken salad", 450, 38, 18, 24, 19)
+        : meal(d, "dinner", "Veggie stir-fry with tofu", 480, 24, 52, 18, 19),
+    );
+    if (back % 3 === 0)
+      meals.push(meal(d, "snack", "Greek yogurt & honey", 220, 15, 30, 4, 16));
+  }
+  meals.push(
+    meal(day, "breakfast", "Oatmeal with berries", 320, 11, 54, 7, 8),
+    meal(day, "snack", "Apple with peanut butter", 250, 7, 28, 14, 10),
+  );
+  const log = (
+    d: string,
+    title: string,
+    refId: string,
+    minutes: number,
+    status: WorkoutLog["status"],
+  ) => ({
+    id: id(),
+    date: d,
+    title,
+    minutes,
+    source: "template" as const,
+    refId,
+    status,
+    doneAt: status === "done" ? stamp(d, 18) : null,
+    createdAt: stamp(d, 7),
+  });
+  return {
+    goals: {
+      kcal: 1800,
+      proteinG: 90,
+      carbsG: 220,
+      fatG: 60,
+      workoutsPerWeek: 3,
+      note: "Sample goal: 1,800 kcal a day and three workouts a week.",
+    },
+    meals,
+    workouts: [],
+    logs: [
+      log(addDays(day, -5), "Walk to unwind", "t-walk-unwind", 21, "done"),
+      log(addDays(day, -3), "Full-body stretch", "t-full-stretch", 10, "done"),
+      log(addDays(day, -1), "Walk to unwind", "t-walk-unwind", 21, "done"),
+      log(addDays(day, 1), "Gentle yoga", "t-gentle-yoga", 9, "planned"),
+    ],
+  };
+}
+
 const done = <T>(value: T) => Promise.resolve(value);
 
 function fail(
@@ -205,6 +286,25 @@ export const localApi = {
       db.users.push(user);
     }
     return startSession(user);
+  },
+
+  /** Demo only: signs in to a made-up sample account, so people can look around without signing up. */
+  sample() {
+    const db = load();
+    let user = db.users.find((u) => u.email === SAMPLE_EMAIL);
+    if (!user) {
+      user = {
+        id: id(),
+        email: SAMPLE_EMAIL,
+        name: "Sam",
+        createdAt: new Date().toISOString(),
+        salt: id(),
+        pwHash: "",
+      };
+      db.users.push(user);
+      db.data[user.id] = sampleData();
+    }
+    return done(startSession(user));
   },
 
   logout() {

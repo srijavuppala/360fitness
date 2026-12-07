@@ -7,8 +7,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, setSessionToken, setUnauthorizedHandler } from "./api";
+import { api, DEMO_MODE, setSessionToken, setUnauthorizedHandler } from "./api";
 import { ApiError } from "./http";
+import { localApi } from "./localApi";
 import { clearToken, loadToken, saveToken } from "./tokenStore";
 import type { User } from "./types";
 
@@ -21,6 +22,8 @@ type Session = {
   signIn(email: string, password: string): Promise<void>;
   signUp(name: string, email: string, password: string): Promise<void>;
   signInWithGoogle(idToken: string): Promise<void>;
+  /** Demo builds only: opens the made-up sample account. */
+  trySample?: () => Promise<void>;
   signOut(): Promise<void>;
   deleteAccount(password: string): Promise<void>;
   setUser(user: User): void;
@@ -102,6 +105,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signUp: async (name, email, password) =>
         start(await api.register({ name, email, password })),
       signInWithGoogle: async (idToken) => start(await api.google({ idToken })),
+      trySample: DEMO_MODE
+        ? async () => start(await localApi.sample())
+        : undefined,
       signOut: async () => {
         try {
           await api.logout();

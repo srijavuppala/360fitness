@@ -71,3 +71,22 @@ test("demo mode keeps each account's logs apart", async () => {
     }),
   );
 });
+
+test("demo mode: the sample account opens with a made-up week and comes back the same", async () => {
+  const first = await localApi.sample();
+  setLocalToken(first.token);
+  const day = (await import("../src/lib/dates")).today();
+  const s = await localApi.summary(day);
+  assert.equal(s.eaten.kcal, 570);
+  assert.equal(s.goals.kcal, 1800);
+  assert.ok(s.week.days.some((d) => d.kcal > 0));
+  assert.ok((await localApi.recentFoods()).length >= 4);
+  await localApi.logout();
+
+  const second = await localApi.sample();
+  assert.equal(second.user.id, first.user.id);
+  setLocalToken(second.token);
+  await assert.rejects(localApi.deleteAccount("wrong"));
+  await localApi.deleteAccount("DELETE");
+  setLocalToken(null);
+});

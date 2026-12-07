@@ -54,6 +54,7 @@ export default function DeleteAccount() {
         secureTextEntry
         autoComplete="current-password"
         textContentType="password"
+        hint="Signed in with Google or the sample? Type DELETE instead."
       />
       {error ? <Notice>{error}</Notice> : null}
     </Sheet>
