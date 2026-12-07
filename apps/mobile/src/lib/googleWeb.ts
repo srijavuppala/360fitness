@@ -8,6 +8,25 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 export const GOOGLE_WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
 
+/**
+ * Google only accepts sign-in from the web addresses listed on the client.
+ * Preview links (one per deploy) are not listed, so hide the button there
+ * instead of showing Google's "origin_mismatch" error page.
+ */
+const GOOGLE_ORIGINS: string[] = String(
+  process.env.EXPO_PUBLIC_GOOGLE_ORIGINS ??
+  "https://360fitness-mobile.vercel.app,http://localhost:8081"
+)
+  .split(",")
+  .map((o: string) => o.trim())
+  .filter(Boolean);
+
+export function googleAllowedHere(): boolean {
+  const origin = (globalThis as { location?: { origin?: string } }).location
+    ?.origin;
+  return !!GOOGLE_WEB_CLIENT_ID && !!origin && GOOGLE_ORIGINS.includes(origin);
+}
+
 type Gis = {
   accounts: {
     id: {

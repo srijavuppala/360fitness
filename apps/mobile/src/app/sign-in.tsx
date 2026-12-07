@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Body, Button, Field, Icon, LinkText, Notice } from "../components/ui";
-import { GOOGLE_WEB_CLIENT_ID, renderGoogleButton } from "../lib/googleWeb";
+import { googleAllowedHere, renderGoogleButton } from "../lib/googleWeb";
 import { ApiError } from "../lib/http";
 import { useSession } from "../lib/session";
 import { colors as c } from "../theme";
@@ -18,7 +18,7 @@ import { colors as c } from "../theme";
 export default function SignIn() {
   const { user, signIn, signUp, signInWithGoogle } = useSession();
   const googleBox = useRef<View>(null);
-  const showGoogle = Platform.OS === "web" && !!GOOGLE_WEB_CLIENT_ID;
+  const showGoogle = Platform.OS === "web" && googleAllowedHere();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
