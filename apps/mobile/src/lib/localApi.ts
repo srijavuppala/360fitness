@@ -295,7 +295,10 @@ export const localApi = {
     return startSession(user);
   },
 
-  /** Demo only: signs in to a made-up sample account, so people can look around without signing up. */
+  /**
+   * Demo only: signs in to a made-up sample account, so people can look
+   * around without signing up. It starts fresh each time, dated to this week.
+   */
   sample() {
     const db = load();
     let user = db.users.find((u) => u.email === SAMPLE_EMAIL);
@@ -309,8 +312,8 @@ export const localApi = {
         pwHash: "",
       };
       db.users.push(user);
-      db.data[user.id] = sampleData();
     }
+    db.data[user.id] = sampleData();
     return done(startSession(user));
   },
 

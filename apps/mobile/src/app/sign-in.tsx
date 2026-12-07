@@ -173,8 +173,8 @@ export default function SignIn() {
                   }}
                 />
                 <Text style={s.sampleNote}>
-                  No sign-up. A made-up week of meals and workouts, kept on this
-                  device.
+                  No sign-up. A made-up week of meals and workouts that starts
+                  fresh each time.
                 </Text>
               </View>
             ) : null}

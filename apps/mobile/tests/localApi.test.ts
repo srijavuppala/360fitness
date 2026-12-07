@@ -72,7 +72,7 @@ test("demo mode keeps each account's logs apart", async () => {
   );
 });
 
-test("demo mode: the sample account opens with a made-up week and comes back the same", async () => {
+test("demo mode: the sample account opens with a fresh made-up week each time", async () => {
   const first = await localApi.sample();
   assert.equal(first.user.hasPassword, false);
   setLocalToken(first.token);
@@ -87,6 +87,7 @@ test("demo mode: the sample account opens with a made-up week and comes back the
   const second = await localApi.sample();
   assert.equal(second.user.id, first.user.id);
   setLocalToken(second.token);
+  assert.equal((await localApi.summary(day)).eaten.kcal, 570);
   await assert.rejects(localApi.deleteAccount("wrong"));
   await localApi.deleteAccount("DELETE");
   setLocalToken(null);
