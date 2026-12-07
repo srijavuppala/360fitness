@@ -35,11 +35,23 @@ export function SessionRow({
 
   return (
     <View style={s.row}>
-      <Icon
-        name={done ? "checkmark-circle" : "ellipse-outline"}
-        size={22}
-        color={done ? c.primary : c.muted}
-      />
+      {done ? (
+        <Icon name="checkmark-circle" size={22} color={c.primary} />
+      ) : (
+        // Did it without the app? Tick it off in one tap.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Tick off ${log.title} as done`}
+          hitSlop={10}
+          disabled={busy}
+          onPress={() =>
+            act(() => api.updateWorkoutLog(log.id, { status: "done" }))
+          }
+          style={({ pressed }) => pressed && { opacity: 0.6 }}
+        >
+          <Icon name="ellipse-outline" size={22} color={c.muted} />
+        </Pressable>
+      )}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={s.title}>{log.title}</Text>
         <Text style={s.meta}>
