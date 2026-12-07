@@ -221,7 +221,7 @@ export function planTargets(plan: GoalPlan, now = new Date()): PlanOutcome {
       : Math.round(((Math.abs(delta) * 7) / KCAL_PER_KG) * 100) / 100;
   if (capped)
     notes.push(
-      `That pace was slowed to about ${weeklyChangeKg} kg a week, the most this plan supports.`,
+      `That pace was slowed to about ${paceText(weeklyChangeKg, plan.units)}, the most this plan supports.`,
     );
   const weeksToGoal =
     weeklyChangeKg > 0 ? Math.ceil(Math.abs(change) / weeklyChangeKg) : null;
@@ -273,7 +273,11 @@ export function weightText(kg: number, units: Units): string {
 /** A weekly pace for people to read, in their units. */
 export function paceText(kgPerWeek: number, units: Units): string {
   if (units === "metric") return `${kgPerWeek} kg a week`;
-  const lb = Math.round((kgPerWeek / KG_PER_LB) * 2) / 2;
+  const exact = kgPerWeek / KG_PER_LB;
+  // Round to a friendly half pound when that's close; otherwise show one
+  // decimal, so a slowed pace (say 0.7 lb) isn't shown as 0.5.
+  const half = Math.round(exact * 2) / 2;
+  const lb = Math.abs(exact - half) <= 0.2 ? half : Math.round(exact * 10) / 10;
   return `${lb} lb a week`;
 }
 

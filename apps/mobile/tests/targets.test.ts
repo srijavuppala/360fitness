@@ -77,6 +77,16 @@ test("a fast pace is capped at 15% of maintenance, and says so", () => {
     Math.round(eer("female", "moderate", 30, 165, 72.5) * 0.85),
   );
   assert.match(out.targets.notes.join(" "), /slowed/);
+  // The note uses the person's units.
+  const us = planTargets({ ...base, pace: 0.75, units: "us" }, NOW);
+  if (us.status !== "ok") return assert.fail("expected ok");
+  assert.match(us.targets.notes.join(" "), /slowed to about [\d.]+ lb a week/);
+  const metric = planTargets({ ...base, pace: 0.75, units: "metric" }, NOW);
+  if (metric.status !== "ok") return assert.fail("expected ok");
+  assert.match(
+    metric.targets.notes.join(" "),
+    /slowed to about [\d.]+ kg a week/,
+  );
 });
 
 test("gaining adds calories; keeping weight gives maintenance", () => {
@@ -133,6 +143,9 @@ test("pounds, feet and inches convert both ways", () => {
   assert.equal(paceText(0.5, "us"), "1 lb a week");
   assert.equal(paceText(0.25, "us"), "0.5 lb a week");
   assert.equal(paceText(0.25, "metric"), "0.25 kg a week");
+  assert.equal(paceText(0.75, "us"), "1.5 lb a week");
+  // A slowed pace keeps its decimal rather than rounding to a half pound.
+  assert.equal(paceText(0.32, "us"), "0.7 lb a week");
   assert.equal(directionText("lose", 0.5, "us"), "Lose about 1 lb a week");
   assert.equal(directionText("maintain", 0, "us"), "Keep your weight steady");
 });

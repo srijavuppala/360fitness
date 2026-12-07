@@ -89,6 +89,7 @@ export function FoodPicker({
   reasons = {},
   kcalLeft = null,
   when = "today",
+  firstChip = "Popular",
 }: {
   query: string;
   onQuery(q: string): void;
@@ -105,6 +106,8 @@ export function FoodPicker({
   reasons?: Record<string, string>;
   kcalLeft?: number | null;
   when?: string;
+  /** Label of the first chip, which shows the starting list. */
+  firstChip?: string;
 }) {
   return (
     <View style={{ gap: 12 }}>
@@ -125,10 +128,12 @@ export function FoodPicker({
         keyboardShouldPersistTaps="handled"
       >
         <Chip
-          label="Popular"
+          label={firstChip}
           selected={category === null}
           onPress={() => onCategory(null)}
-          accessibilityLabel="Popular foods"
+          accessibilityLabel={
+            firstChip === "Popular" ? "Popular foods" : firstChip
+          }
         />
         {foodCategories.map((cat) => (
           <Chip

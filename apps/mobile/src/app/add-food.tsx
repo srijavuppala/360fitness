@@ -288,7 +288,24 @@ export default function AddFood() {
   const close = () =>
     router.canGoBack() ? router.back() : router.replace("/");
 
-  const footer = picked ? (
+  // The "Added" note sits just above the button, so it shows wherever the
+  // list is scrolled to.
+  const addedNote = added ? (
+    <View style={s.added} accessibilityLiveRegion="polite">
+      <Icon name="checkmark-circle" size={18} color={c.primary} />
+      <Text style={s.addedText}>{added.text} Add more, or tap Done.</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Undo the last food added"
+        hitSlop={8}
+        onPress={undo}
+      >
+        <Text style={s.undo}>Undo</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
+  const button = picked ? (
     <Button
       label={
         mealId
@@ -311,6 +328,12 @@ export default function AddFood() {
       onPress={close}
     />
   );
+  const footer = (
+    <>
+      {addedNote}
+      {button}
+    </>
+  );
 
   const editingListed = !!mealId && !!picked;
 
@@ -319,8 +342,12 @@ export default function AddFood() {
       <Body muted>{dayLabel(date)}</Body>
       {goals && kcalLeft !== null ? (
         <View style={s.goal} accessibilityLiveRegion="polite">
-          <Text style={[s.goalMain, kcalLeft < 0 && { color: c.danger }]}>
-            {leftText(kcalLeft, when)}
+          {/* Same number the Meals tab shows: the food being edited still
+              counts until it is saved. */}
+          <Text
+            style={[s.goalMain, kcalLeft - editKcal < 0 && { color: c.danger }]}
+          >
+            {leftText(kcalLeft - editKcal, when)}
           </Text>
           <Text style={s.goalSub}>
             {mealTypeLabel(mealType)}: about{" "}
@@ -340,21 +367,6 @@ export default function AddFood() {
           />
         ))}
       </View>
-
-      {added ? (
-        <View style={s.added} accessibilityLiveRegion="polite">
-          <Icon name="checkmark-circle" size={18} color={c.primary} />
-          <Text style={s.addedText}>{added.text} Add more, or tap Done.</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Undo the last food added"
-            hitSlop={8}
-            onPress={undo}
-          >
-            <Text style={s.undo}>Undo</Text>
-          </Pressable>
-        </View>
-      ) : null}
 
       {editingListed ? (
         <View style={s.editCard}>
@@ -408,6 +420,7 @@ export default function AddFood() {
           reasons={reasons}
           kcalLeft={kcalLeft}
           when={when}
+          firstChip={goals?.plan ? "For your goal" : "Popular"}
         />
       ) : null}
 

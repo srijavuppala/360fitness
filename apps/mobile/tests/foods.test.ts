@@ -120,6 +120,22 @@ test("goal picks suit the meal, the goal and what's left", () => {
   assert.ok(share(lose[0].food) >= 0.3);
   assert.equal(lose[0].why, "High protein");
 
+  // Sweet drinks aren't offered when losing weight, wherever they're filed.
+  const snackLose = goalPicks("snack", "lose", 1500, 50).map((p) => p.food.id);
+  for (const id of ["chai", "lassi", "soda", "orange-juice"])
+    assert.ok(!snackLose.includes(id), id);
+  assert.ok(
+    goalPicks("snack", "maintain", 1500, 50).some((p) => p.food.id === "chai"),
+  );
+
+  // Shakes and bars are offered as snacks, not as dinner.
+  assert.ok(lose.every((p) => !p.food.id.startsWith("protein-")));
+  assert.ok(
+    goalPicks("snack", "lose", 1500, 50).some(
+      (p) => p.food.id === "protein-shake",
+    ),
+  );
+
   // Gaining favours more energy than losing does.
   const gain = goalPicks("dinner", "gain", 600);
   const avg = (list: typeof lose) =>

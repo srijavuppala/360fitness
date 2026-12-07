@@ -82,7 +82,7 @@ export default function MealsScreen() {
                   ))}
                   <Text style={{ color: c.muted, fontSize: 13 }}>
                     {goal
-                      ? `${kcal} of about ${mealBudget(goal, t.key)} kcal planned for ${t.label.toLowerCase()}`
+                      ? budgetLine(kcal, mealBudget(goal, t.key), t.label)
                       : `${kcal} kcal`}
                   </Text>
                 </>
@@ -99,4 +99,13 @@ export default function MealsScreen() {
       )}
     </Screen>
   );
+}
+
+/** "320 of about 510 kcal planned for breakfast", or how far over it went. */
+function budgetLine(kcal: number, budget: number, label: string) {
+  const meal = label.toLowerCase();
+  const over = kcal - budget;
+  return over > 0
+    ? `${kcal} kcal, about ${over} over the ${budget} planned for ${meal}`
+    : `${kcal} of about ${budget} kcal planned for ${meal}`;
 }

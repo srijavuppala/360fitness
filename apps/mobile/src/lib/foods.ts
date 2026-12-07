@@ -481,6 +481,11 @@ export function pickReason(food: Food, direction: Direction): string {
  * favours more energy; keeping weight favours the usual picks. When little
  * or nothing is left, only light foods are offered.
  */
+/** Drinks that sit in other groups, like chai under Indian. */
+const sweetDrinks = new Set(["chai", "lassi"]);
+/** Handy between meals, but not a lunch or dinner. */
+const snackOnly = new Set(["protein-shake", "protein-bar"]);
+
 export function goalPicks(
   mealType: MealType,
   direction: Direction,
@@ -493,11 +498,17 @@ export function goalPicks(
   return foods
     .map((food, i) => {
       if (!popular.has(food.id) && !groups.has(food.category)) return null;
+      if (
+        (mealType === "lunch" || mealType === "dinner") &&
+        snackOnly.has(food.id)
+      )
+        return null;
       if (direction !== "gain" && food.kcal > room) return null;
+      // Sweet or empty drinks aren't a good pick when losing weight.
       if (
         direction === "lose" &&
-        food.category === "drinks" &&
-        food.proteinG < 3
+        (food.category === "drinks" || sweetDrinks.has(food.id)) &&
+        proteinShare(food) < 0.25
       )
         return null;
       let score = popular.has(food.id) ? 3 : 0;
