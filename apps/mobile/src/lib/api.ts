@@ -1,6 +1,11 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { createClient } from "./http";
+import {
+  localApi,
+  setLocalToken,
+  setLocalUnauthorizedHandler,
+} from "./localApi";
 import type {
   Goals,
   Meal,
@@ -32,11 +37,16 @@ export const API_URL = resolveApiUrl();
 let token: string | null = null;
 let onUnauthorized: (() => void) | undefined;
 
+/** Demo mode keeps every account and log on this device, for the public demo link. */
+export const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "1";
+
 export function setSessionToken(value: string | null) {
   token = value;
+  setLocalToken(value);
 }
 export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
+  setLocalUnauthorizedHandler(handler);
 }
 
 const request = createClient({
@@ -47,7 +57,7 @@ const request = createClient({
 
 type AuthResult = { token: string; user: User };
 
-export const api = {
+const serverApi = {
   register: (body: { email: string; password: string; name: string }) =>
     request<AuthResult>("POST", "/auth/register", body),
   login: (body: { email: string; password: string }) =>
@@ -83,3 +93,5 @@ export const api = {
   deleteWorkoutLog: (id: string) =>
     request<void>("DELETE", `/workout-logs/${id}`),
 };
+
+export const api: typeof serverApi = DEMO_MODE ? localApi : serverApi;

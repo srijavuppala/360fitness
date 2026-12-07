@@ -1,0 +1,363 @@
+/**
+ * Demo mode: the same calls as the API, answered on this device.
+ * Used for the public demo link, so testers can sign up and log meals and
+ * workouts without a server. Everything stays in this browser's storage.
+ * Demo only: never use it for real health data.
+ */
+import { weekDays } from "./dates";
+import { ApiError } from "./http";
+import type {
+  Goals,
+  Meal,
+  NewMeal,
+  RecentFood,
+  SavedWorkout,
+  Summary,
+  User,
+  WorkoutLog,
+} from "./types";
+
+const KEY = "fitness360.demo.v1";
+
+type StoredUser = User & { salt: string; pwHash: string };
+type Owned = {
+  goals: Goals;
+  meals: (Meal & { createdAt: string })[];
+  workouts: SavedWorkout[];
+  logs: (WorkoutLog & { createdAt: string })[];
+};
+type Db = {
+  users: StoredUser[];
+  sessions: Record<string, string>;
+  data: Record<string, Owned>;
+};
+
+const DEFAULT_GOALS: Goals = {
+  kcal: 2000,
+  proteinG: 100,
+  carbsG: 250,
+  fatG: 67,
+  workoutsPerWeek: 3,
+  note: null,
+};
+
+let memory: Db | null = null;
+
+function load(): Db {
+  if (memory) return memory;
+  try {
+    const raw = globalThis.localStorage?.getItem(KEY);
+    if (raw) memory = JSON.parse(raw) as Db;
+  } catch {
+    memory = null;
+  }
+  memory ??= { users: [], sessions: {}, data: {} };
+  return memory;
+}
+
+function save() {
+  try {
+    globalThis.localStorage?.setItem(KEY, JSON.stringify(memory));
+  } catch {
+    // Private browsing can refuse storage; the demo still works for this visit.
+  }
+}
+
+const id = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+async function hash(password: string, salt: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${salt}:${password}`);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+let token: string | null = null;
+let onUnauthorized: (() => void) | undefined;
+
+export function setLocalToken(value: string | null) {
+  token = value;
+}
+export function setLocalUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
+}
+
+function me(): { user: StoredUser; data: Owned } {
+  const db = load();
+  const userId = token ? db.sessions[token] : undefined;
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) {
+    if (token) onUnauthorized?.();
+    throw new ApiError(401, "Please sign in again.");
+  }
+  db.data[user.id] ??= {
+    goals: { ...DEFAULT_GOALS },
+    meals: [],
+    workouts: [],
+    logs: [],
+  };
+  return { user, data: db.data[user.id] };
+}
+
+const publicUser = ({ id, email, name, createdAt }: StoredUser): User => ({
+  id,
+  email,
+  name,
+  createdAt,
+});
+
+const strip = <T extends { createdAt: string }>(row: T) => {
+  const copy: Partial<T> = { ...row };
+  delete copy.createdAt;
+  return copy as Omit<T, "createdAt">;
+};
+
+function startSession(user: StoredUser) {
+  const db = load();
+  const t = id();
+  db.sessions[t] = user.id;
+  save();
+  return { token: t, user: publicUser(user) };
+}
+
+const done = <T>(value: T) => Promise.resolve(value);
+
+function fail(
+  status: number,
+  message: string,
+  fields?: Record<string, string>,
+) {
+  return new ApiError(status, message, fields);
+}
+
+export const localApi = {
+  async register(body: { email: string; password: string; name: string }) {
+    const db = load();
+    const email = body.email.trim().toLowerCase();
+    const fields: Record<string, string> = {};
+    if (!body.name.trim()) fields.name = "Add your first name";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      fields.email = "Enter a valid email";
+    if (body.password.length < 8) fields.password = "Use at least 8 characters";
+    if (Object.keys(fields).length)
+      throw fail(400, "Please check the highlighted fields.", fields);
+    if (db.users.some((u) => u.email === email))
+      throw fail(
+        409,
+        "An account with this email already exists on this device.",
+        {
+          email: "Already registered here. Sign in instead.",
+        },
+      );
+    const salt = id();
+    const user: StoredUser = {
+      id: id(),
+      email,
+      name: body.name.trim(),
+      createdAt: new Date().toISOString(),
+      salt,
+      pwHash: await hash(body.password, salt),
+    };
+    db.users.push(user);
+    return startSession(user);
+  },
+
+  async login(body: { email: string; password: string }) {
+    const db = load();
+    const user = db.users.find(
+      (u) => u.email === body.email.trim().toLowerCase(),
+    );
+    if (!user || (await hash(body.password, user.salt)) !== user.pwHash)
+      throw fail(401, "That email and password don't match.");
+    return startSession(user);
+  },
+
+  logout() {
+    const db = load();
+    if (token) delete db.sessions[token];
+    save();
+    return done(undefined as void);
+  },
+
+  me: () => done(publicUser(me().user)),
+
+  updateMe(body: { name: string }) {
+    const { user } = me();
+    user.name = body.name.trim() || user.name;
+    save();
+    return done(publicUser(user));
+  },
+
+  async deleteAccount(password: string) {
+    const { user } = me();
+    if ((await hash(password, user.salt)) !== user.pwHash)
+      throw fail(401, "That password is not right.", {
+        password: "Check your password",
+      });
+    const db = load();
+    db.users = db.users.filter((u) => u.id !== user.id);
+    delete db.data[user.id];
+    for (const [t, uid] of Object.entries(db.sessions))
+      if (uid === user.id) delete db.sessions[t];
+    save();
+  },
+
+  goals: () => done({ ...me().data.goals }),
+
+  saveGoals(body: Goals) {
+    const { data } = me();
+    data.goals = { ...body };
+    save();
+    return done({ ...data.goals });
+  },
+
+  summary(date: string): Promise<Summary> {
+    const { data } = me();
+    const days = weekDays(date);
+    const from = days[0];
+    const to = days[6];
+    const onDay = data.meals.filter((m) => m.date === date);
+    const sum = (k: "kcal" | "proteinG" | "carbsG" | "fatG") =>
+      Math.round(onDay.reduce((s, m) => s + (m[k] ?? 0), 0) * 10) / 10;
+    const logs = data.logs.filter((l) => l.date >= from && l.date <= to);
+    const doneOn = (d: string) =>
+      logs.filter((l) => l.date === d && l.status === "done").length;
+    return done({
+      date,
+      goals: { ...data.goals },
+      eaten: {
+        kcal: sum("kcal"),
+        proteinG: sum("proteinG"),
+        carbsG: sum("carbsG"),
+        fatG: sum("fatG"),
+      },
+      mealsCount: onDay.length,
+      workoutsDone: doneOn(date),
+      week: {
+        from,
+        to,
+        workoutsDone: logs.filter((l) => l.status === "done").length,
+        workoutsPlanned: logs.filter((l) => l.status === "planned").length,
+        target: data.goals.workoutsPerWeek,
+        days: days.map((d) => ({
+          date: d,
+          kcal: data.meals
+            .filter((m) => m.date === d)
+            .reduce((s, m) => s + m.kcal, 0),
+          workoutsDone: doneOn(d),
+        })),
+      },
+    });
+  },
+
+  meals: (date: string) =>
+    done(
+      me()
+        .data.meals.filter((m) => m.date === date)
+        .map(strip),
+    ),
+
+  recentFoods(): Promise<RecentFood[]> {
+    const seen = new Set<string>();
+    const out: RecentFood[] = [];
+    for (const m of [...me().data.meals].reverse()) {
+      const key = `${m.name.toLowerCase()}|${m.kcal}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        name: m.name,
+        kcal: m.kcal,
+        proteinG: m.proteinG,
+        carbsG: m.carbsG,
+        fatG: m.fatG,
+      });
+      if (out.length === 8) break;
+    }
+    return done(out);
+  },
+
+  addMeal(body: NewMeal): Promise<Meal> {
+    const { data } = me();
+    if (!body.name?.trim() || !(body.kcal >= 0))
+      return Promise.reject(
+        fail(400, "Please check the highlighted fields.", {
+          name: "Add a name and calories",
+        }),
+      );
+    const meal = { ...body, id: id(), createdAt: new Date().toISOString() };
+    data.meals.push(meal);
+    save();
+    return done(strip(meal));
+  },
+
+  deleteMeal(mealId: string) {
+    const { data } = me();
+    data.meals = data.meals.filter((m) => m.id !== mealId);
+    save();
+    return done(undefined as void);
+  },
+
+  workouts: () => done(me().data.workouts.map((w) => ({ ...w }))),
+
+  saveWorkout(body: Omit<SavedWorkout, "id">): Promise<SavedWorkout> {
+    const { data } = me();
+    const workout = { ...body, id: id() };
+    data.workouts.push(workout);
+    save();
+    return done({ ...workout });
+  },
+
+  deleteWorkout(workoutId: string) {
+    const { data } = me();
+    data.workouts = data.workouts.filter((w) => w.id !== workoutId);
+    save();
+    return done(undefined as void);
+  },
+
+  workoutLogs: (from: string, to: string) =>
+    done(
+      me()
+        .data.logs.filter((l) => l.date >= from && l.date <= to)
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+        .map(strip),
+    ),
+
+  addWorkoutLog(body: Omit<WorkoutLog, "id" | "doneAt">): Promise<WorkoutLog> {
+    const { data } = me();
+    const now = new Date().toISOString();
+    const log = {
+      ...body,
+      id: id(),
+      doneAt: body.status === "done" ? now : null,
+      createdAt: now,
+    };
+    data.logs.push(log);
+    save();
+    return done(strip(log));
+  },
+
+  updateWorkoutLog(
+    logId: string,
+    body: Partial<Pick<WorkoutLog, "status" | "date" | "minutes" | "title">>,
+  ): Promise<WorkoutLog> {
+    const { data } = me();
+    const log = data.logs.find((l) => l.id === logId);
+    if (!log) return Promise.reject(fail(404, "That workout was not found."));
+    Object.assign(log, body);
+    if (body.status === "done" && !log.doneAt)
+      log.doneAt = new Date().toISOString();
+    if (body.status === "planned") log.doneAt = null;
+    save();
+    return done(strip(log));
+  },
+
+  deleteWorkoutLog(logId: string) {
+    const { data } = me();
+    data.logs = data.logs.filter((l) => l.id !== logId);
+    save();
+    return done(undefined as void);
+  },
+};
