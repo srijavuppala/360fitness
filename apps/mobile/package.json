@@ -46,5 +46,8 @@
     "format": "prettier --write src tests",
     "format:check": "prettier --check src tests"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=20.19"
+  }
 }
