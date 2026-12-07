@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import {
+  distance,
   foodById,
   foodCategories,
   foods,
+  goalPicks,
   portionLabel,
   scaleFood,
   searchFoods,
@@ -93,4 +95,50 @@ describe("common foods list", () => {
     }
     assert.equal(suggestionsFor("dinner")[0].id, "roti");
   });
+});
+
+test("close spellings still find the food", () => {
+  const first = (q: string) => searchFoods(q)[0]?.id;
+  assert.equal(first("chapathi"), "roti");
+  assert.equal(first("panner"), "paneer");
+  assert.equal(first("biriyani"), "biryani");
+  assert.equal(first("chiken curry"), "chicken-curry");
+  // Short words must match properly, so "dal" doesn't pull in odd foods.
+  assert.equal(searchFoods("zzz").length, 0);
+  assert.equal(distance("roti", "roti"), 0);
+  assert.equal(distance("panner", "paneer"), 1);
+});
+
+test("goal picks suit the meal, the goal and what's left", () => {
+  const lose = goalPicks("dinner", "lose", 600);
+  assert.ok(lose.length >= 4 && lose.length <= 6);
+  assert.ok(lose.every((p) => p.food.kcal <= 600));
+  assert.ok(lose.every((p) => p.why.length > 0));
+  // Losing weight puts protein-rich foods first.
+  const share = (f: { proteinG: number; kcal: number }) =>
+    (f.proteinG * 4) / f.kcal;
+  assert.ok(share(lose[0].food) >= 0.3);
+  assert.equal(lose[0].why, "High protein");
+
+  // Gaining favours more energy than losing does.
+  const gain = goalPicks("dinner", "gain", 600);
+  const avg = (list: typeof lose) =>
+    list.reduce((s, p) => s + p.food.kcal, 0) / list.length;
+  assert.ok(avg(gain) > avg(lose));
+
+  // With nothing left, only light foods are offered.
+  const none = goalPicks("snack", "maintain", -50);
+  assert.ok(none.length > 0);
+  assert.ok(none.every((p) => p.food.kcal <= 120));
+
+  // Breakfast picks are breakfast-like, never a curry.
+  const breakfast = goalPicks("breakfast", "maintain", 2000);
+  assert.ok(
+    breakfast.every(
+      (p) =>
+        p.food.category !== "indian" ||
+        p.food.id === "idli" ||
+        p.food.id === "poha",
+    ),
+  );
 });

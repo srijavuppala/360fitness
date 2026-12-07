@@ -7,6 +7,7 @@
 import { addDays, today, weekDays } from "./dates";
 import { verifyGoogleToken } from "./googleWeb";
 import { ApiError } from "./http";
+import { isPlan, planTargets, type GoalPlan } from "./targets";
 import type {
   Goals,
   Meal,
@@ -120,6 +121,24 @@ const publicUser = ({
   hasPassword: Boolean(pwHash),
 });
 
+/** The same checks the server makes on goals, so the demo behaves alike. */
+function goalsProblem(g: Goals) {
+  const fields: Record<string, string> = {};
+  const whole = (n: unknown, min: number, max: number) =>
+    Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
+  if (!whole(g.kcal, 800, 6000)) fields.kcal = "Between 800 and 6000";
+  if (!whole(g.proteinG, 0, 400)) fields.proteinG = "Between 0 and 400";
+  if (!whole(g.carbsG, 0, 800)) fields.carbsG = "Between 0 and 800";
+  if (!whole(g.fatG, 0, 300)) fields.fatG = "Between 0 and 300";
+  if (!whole(g.workoutsPerWeek, 0, 14))
+    fields.workoutsPerWeek = "Between 0 and 14";
+  if (g.note != null && g.note.length > 280) fields.note = "Keep it short";
+  if (g.plan != null && !isPlan(g.plan)) fields.plan = "Check your goal";
+  return Object.keys(fields).length
+    ? fail(400, "Please check the highlighted fields.", fields)
+    : null;
+}
+
 /** The same checks the server makes on a meal, so the demo behaves alike. */
 function mealProblem(m: Partial<NewMeal>) {
   const fields: Record<string, string> = {};
@@ -206,14 +225,32 @@ export function sampleData(day: string = today()): Owned {
     doneAt: status === "done" ? stamp(d, 18) : null,
     createdAt: stamp(d, 7),
   });
+  // A made-up patient aiming to lose about half a pound a week.
+  const plan: GoalPlan = {
+    direction: "lose",
+    sex: "female",
+    ageYears: 42,
+    heightCm: 163,
+    weightKg: 79.4,
+    targetWeightKg: 72.6,
+    activity: "light",
+    pace: 0.25,
+    units: "us",
+  };
+  const t = planTargets(plan);
+  const target =
+    t.status === "ok"
+      ? t.targets
+      : { kcal: 1800, proteinG: 90, carbsG: 220, fatG: 60 };
   return {
     goals: {
-      kcal: 1800,
-      proteinG: 90,
-      carbsG: 220,
-      fatG: 60,
+      kcal: target.kcal,
+      proteinG: target.proteinG,
+      carbsG: target.carbsG,
+      fatG: target.fatG,
       workoutsPerWeek: 3,
-      note: "Sample goal: 1,800 kcal a day and three workouts a week.",
+      note: null,
+      plan,
     },
     meals,
     workouts: [],
@@ -379,7 +416,9 @@ export const localApi = {
 
   saveGoals(body: Goals) {
     const { data } = me();
-    data.goals = { ...body };
+    const problem = goalsProblem(body);
+    if (problem) return Promise.reject(problem);
+    data.goals = { ...body, plan: body.plan ?? null };
     save();
     return done({ ...data.goals });
   },

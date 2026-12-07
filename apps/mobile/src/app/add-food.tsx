@@ -16,22 +16,25 @@ import { dayLabel, today } from "../lib/dates";
 import {
   foodById,
   foodCategories,
+  goalPicks,
   portionLabel,
   scaleFood,
   searchFoods,
-  suggestionsFor,
   type Food,
   type FoodCategory,
 } from "../lib/foods";
 import { ApiError } from "../lib/http";
 import {
   defaultMealType,
+  leftText,
+  mealBudget,
   mealTypeLabel,
   mealTypes,
   parseGrams,
   parseWhole,
   type MealType,
 } from "../lib/nutrition";
+import { planLine } from "../lib/targets";
 import type { RecentFood } from "../lib/types";
 import { useLoader } from "../lib/useLoader";
 import { colors as c } from "../theme";
@@ -74,7 +77,18 @@ export default function AddFood() {
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<{ id: string; text: string } | null>(null);
   const recent = useLoader(() => api.recentFoods());
+  const day = useLoader(() => api.summary(date), date);
   const [loaded, setLoaded] = useState(!mealId);
+  /** Calories of the meal being edited, which are already counted today. */
+  const [editKcal, setEditKcal] = useState(0);
+
+  const goals = day.data?.goals ?? null;
+  const direction = goals?.plan?.direction ?? "maintain";
+  const kcalLeft = day.data
+    ? day.data.goals.kcal - day.data.eaten.kcal + editKcal
+    : null;
+  const goalText = planLine(goals?.plan);
+  const when = date === today() ? "today" : "that day";
 
   // Editing: open the saved meal. A meal picked from the list gets its
   // portion chips back; a typed one gets the typed form.
@@ -89,6 +103,7 @@ export default function AddFood() {
           return;
         }
         setMealType(m.mealType);
+        setEditKcal(m.kcal);
         const food = foodById(m.foodId);
         if (food) {
           setPicked(food);
@@ -106,21 +121,37 @@ export default function AddFood() {
       );
   }, [mealId, date]);
 
-  const { results, heading } = useMemo(() => {
-    if (!query.trim() && !category)
+  const { results, heading, reasons } = useMemo(() => {
+    const picksFor = () => {
+      const list = goalPicks(mealType, direction, kcalLeft ?? 2000);
       return {
-        results: suggestionsFor(mealType),
-        heading: `Popular for ${mealTypeLabel(mealType).toLowerCase()}`,
+        results: list.map((p) => p.food),
+        reasons: Object.fromEntries(list.map((p) => [p.food.id, p.why])),
+      };
+    };
+    const q = query.trim();
+    if (!q && !category)
+      return {
+        ...picksFor(),
+        heading: goals?.plan
+          ? `Good for your goal at ${mealTypeLabel(mealType).toLowerCase()}`
+          : `Popular for ${mealTypeLabel(mealType).toLowerCase()}`,
       };
     const found = searchFoods(query, category).slice(0, 25);
     const label = foodCategories.find((x) => x.key === category)?.label;
+    if (q && !found.length && !category)
+      return {
+        ...picksFor(),
+        heading: `No match for “${q}”. Try one of these`,
+      };
     return {
       results: found,
-      heading: query.trim()
-        ? `${found.length ? "Matches" : "No matches"}${label ? ` in ${label}` : ""}`
+      reasons: {} as Record<string, string>,
+      heading: q
+        ? `${found.length ? `Suggestions for “${q}”` : "No matches"}${label ? ` in ${label}` : ""}`
         : `${label} foods`,
     };
-  }, [query, category, mealType]);
+  }, [query, category, mealType, direction, kcalLeft, goals?.plan]);
 
   const pick = (food: Food | null) => {
     setPicked(food);
@@ -187,13 +218,16 @@ export default function AddFood() {
       }
       const saved = await api.addMeal(meal);
       // Stay open so the next part of the meal is one tap away.
+      const left =
+        kcalLeft === null ? "" : ` ${leftText(kcalLeft - saved.kcal, when)}.`;
       setAdded({
         id: saved.id,
-        text: `Added ${portionName(food.name, servings)} to ${mealTypeLabel(mealType)} · ${saved.kcal} kcal.`,
+        text: `Added ${portionName(food.name, servings)} to ${mealTypeLabel(mealType)} · ${saved.kcal} kcal.${left}`,
       });
       setPicked(null);
       setServings(1);
       recent.reload();
+      day.reload();
     } catch (e) {
       setFormError(e instanceof ApiError ? e.message : "Couldn't save it.");
     } finally {
@@ -245,6 +279,7 @@ export default function AddFood() {
       await api.deleteMeal(added.id);
       setAdded(null);
       recent.reload();
+      day.reload();
     } catch {
       setFormError("Couldn't undo it. Remove it from your meals list.");
     }
@@ -282,6 +317,19 @@ export default function AddFood() {
   return (
     <Sheet title={mealId ? "Edit meal" : "Add food"} footer={footer}>
       <Body muted>{dayLabel(date)}</Body>
+      {goals && kcalLeft !== null ? (
+        <View style={s.goal} accessibilityLiveRegion="polite">
+          <Text style={[s.goalMain, kcalLeft < 0 && { color: c.danger }]}>
+            {leftText(kcalLeft, when)}
+          </Text>
+          <Text style={s.goalSub}>
+            {mealTypeLabel(mealType)}: about{" "}
+            {mealBudget(goals.kcal, mealType).toLocaleString("en-US")} kcal of
+            your {goals.kcal.toLocaleString("en-US")} kcal goal
+            {goalText ? `. ${goalText}.` : "."}
+          </Text>
+        </View>
+      ) : null}
       <View style={s.wrap}>
         {mealTypes.map((m) => (
           <Chip
@@ -315,6 +363,8 @@ export default function AddFood() {
             food={picked}
             servings={servings}
             onChange={setServings}
+            kcalLeft={kcalLeft}
+            when={when}
           />
           <Pressable
             accessibilityRole="button"
@@ -355,6 +405,9 @@ export default function AddFood() {
           onPick={pick}
           onServings={setServings}
           onTypeInstead={typeInstead}
+          reasons={reasons}
+          kcalLeft={kcalLeft}
+          when={when}
         />
       ) : null}
 
@@ -458,4 +511,13 @@ const s = StyleSheet.create({
     backgroundColor: c.surface,
   },
   editName: { fontSize: 17, fontWeight: "700", color: c.text },
+  goal: {
+    gap: 2,
+    backgroundColor: c.surfaceAlt,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  goalMain: { fontSize: 16, fontWeight: "700", color: c.text },
+  goalSub: { fontSize: 13, color: c.muted, lineHeight: 18 },
 });

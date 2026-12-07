@@ -32,6 +32,7 @@ export const DEFAULT_GOALS = {
   fatG: 67,
   workoutsPerWeek: 3,
   note: null as string | null,
+  plan: null,
 };
 
 type Row = Record<string, unknown>;
@@ -44,6 +45,16 @@ const toUser = (r: Row) => ({
   createdAt: r.created_at,
   hasPassword: true,
 });
+/** The saved plan, or null if there is none or it can't be read. */
+const readPlan = (raw: unknown) => {
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = v.goalPlan.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+};
 const toGoals = (r: Row | undefined) =>
   r
     ? {
@@ -53,6 +64,7 @@ const toGoals = (r: Row | undefined) =>
         fatG: r.fat_g,
         workoutsPerWeek: r.workouts_per_week,
         note: r.note ?? null,
+        plan: readPlan(r.plan_json),
         updatedAt: r.updated_at,
       }
     : { ...DEFAULT_GOALS, updatedAt: null };
@@ -232,12 +244,12 @@ export function createApp(db: DB, options: AppOptions = {}) {
   app.put("/goals", auth, (req, res) => {
     const g = v.goalsBody.parse(req.body);
     db.prepare(
-      `INSERT INTO goals (user_id, kcal, protein_g, carbs_g, fat_g, workouts_per_week, note, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO goals (user_id, kcal, protein_g, carbs_g, fat_g, workouts_per_week, note, plan_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id) DO UPDATE SET kcal = excluded.kcal, protein_g = excluded.protein_g,
          carbs_g = excluded.carbs_g, fat_g = excluded.fat_g,
          workouts_per_week = excluded.workouts_per_week, note = excluded.note,
-         updated_at = excluded.updated_at`,
+         plan_json = excluded.plan_json, updated_at = excluded.updated_at`,
     ).run(
       uid(req),
       g.kcal,
@@ -246,6 +258,7 @@ export function createApp(db: DB, options: AppOptions = {}) {
       g.fatG,
       g.workoutsPerWeek,
       g.note ?? null,
+      g.plan ? JSON.stringify(g.plan) : null,
       now(),
     );
     res.json(getGoals(uid(req)));

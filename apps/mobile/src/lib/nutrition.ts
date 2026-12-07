@@ -56,3 +56,38 @@ export type Suggestion = {
   foodId?: string | null;
   servings?: number | null;
 };
+
+/** Rough share of the day's calories for each meal, to plan a day around. */
+export const mealShare: Record<MealType, number> = {
+  breakfast: 0.25,
+  lunch: 0.35,
+  dinner: 0.3,
+  snack: 0.1,
+};
+
+/** About how many calories one meal can take, rounded to 10. */
+export function mealBudget(goalKcal: number, mealType: MealType): number {
+  return Math.round((goalKcal * mealShare[mealType]) / 10) * 10;
+}
+
+const num = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** "420 kcal left today", or "150 kcal over the goal today". */
+export function leftText(left: number, when = "today"): string {
+  const n = Math.round(left);
+  return n >= 0
+    ? `${num(n)} kcal left ${when}`
+    : `${num(-n)} kcal over the goal ${when}`;
+}
+
+/** What one portion does to the day, said plainly. */
+export function afterText(
+  left: number,
+  portionKcal: number,
+  when = "today",
+): string {
+  const after = Math.round(left - portionKcal);
+  return after >= 0
+    ? `Leaves ${num(after)} kcal ${when === "today" ? "for today" : when}`
+    : `Puts you ${num(-after)} kcal over the goal ${when}`;
+}

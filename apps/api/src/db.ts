@@ -95,4 +95,6 @@ function migrate(db: DB) {
   // Calorie intake: which common food a meal came from, and how many portions.
   addColumn(db, "meals", "food_id", "TEXT");
   addColumn(db, "meals", "servings", "REAL");
+  // Goal-based intake: the plan (age, height, weight, pace...) behind the goal.
+  addColumn(db, "goals", "plan_json", "TEXT");
 }

@@ -114,6 +114,58 @@ describe("goals, meals and summary", () => {
     assert.equal(saved.status, 200);
     assert.equal(saved.body.workoutsPerWeek, 4);
     assert.equal(saved.body.note, "Set with Dr. Rao");
+    assert.equal(saved.body.plan, null);
+  });
+
+  it("keeps the plan behind a worked-out goal and refuses odd plans", async () => {
+    const token = await signUp("plan@example.com");
+    const plan = {
+      direction: "lose",
+      sex: "female",
+      ageYears: 42,
+      heightCm: 163,
+      weightKg: 79.4,
+      targetWeightKg: 72.6,
+      activity: "light",
+      pace: 0.25,
+      units: "us",
+    };
+    const body = {
+      kcal: 2046,
+      proteinG: 92,
+      carbsG: 266,
+      fatG: 68,
+      workoutsPerWeek: 3,
+      note: null,
+      plan,
+    };
+    const saved = await call("PUT", "/goals", { token, body });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.body.plan, plan);
+    assert.deepEqual((await call("GET", "/goals", { token })).body.plan, plan);
+
+    for (const bad of [
+      { ...plan, pace: 2 },
+      { ...plan, ageYears: 15 },
+      { ...plan, direction: "bulk" },
+      { ...plan, heightCm: 20 },
+      { ...plan, extra: "nope" },
+    ]) {
+      const res = await call("PUT", "/goals", {
+        token,
+        body: { ...body, plan: bad },
+      });
+      assert.equal(res.status, 400, JSON.stringify(bad));
+    }
+    // The bad tries changed nothing.
+    assert.deepEqual((await call("GET", "/goals", { token })).body.plan, plan);
+
+    // Switching to a doctor's numbers clears the plan.
+    const typed = await call("PUT", "/goals", {
+      token,
+      body: { ...body, note: "From my doctor", plan: null },
+    });
+    assert.equal(typed.body.plan, null);
   });
 
   it("logs meals per day and totals them for Today", async () => {
@@ -428,7 +480,7 @@ describe("weekOf", () => {
 });
 
 describe("database upgrades", () => {
-  it("adds the food and portion columns to an older meals table", async () => {
+  it("adds the food, portion and goal plan columns to older tables", async () => {
     const { mkdtempSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
@@ -445,6 +497,10 @@ describe("database upgrades", () => {
           protein_g REAL, carbs_g REAL, fat_g REAL, created_at TEXT NOT NULL);
         INSERT INTO users VALUES ('u1', 'old@example.com', 'Old', 'x', '2026-01-01');
         INSERT INTO meals VALUES ('m1', 'u1', '2026-01-01', 'lunch', 'Soup', 200, NULL, NULL, NULL, '2026-01-01');
+        CREATE TABLE goals (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          kcal INTEGER NOT NULL, protein_g INTEGER NOT NULL, carbs_g INTEGER NOT NULL,
+          fat_g INTEGER NOT NULL, workouts_per_week INTEGER NOT NULL, note TEXT, updated_at TEXT NOT NULL);
+        INSERT INTO goals VALUES ('u1', 1800, 90, 200, 60, 3, 'Old note', '2026-01-01');
       `);
       old.close();
 
@@ -460,6 +516,16 @@ describe("database upgrades", () => {
       >;
       assert.equal(kept.name, "Soup");
       assert.equal(kept.food_id, null);
+      const goalCols = (
+        upgraded.prepare("PRAGMA table_info(goals)").all() as { name: string }[]
+      ).map((c) => c.name);
+      assert.ok(goalCols.includes("plan_json"));
+      const oldGoal = upgraded.prepare("SELECT * FROM goals").get() as Record<
+        string,
+        unknown
+      >;
+      assert.equal(oldGoal.kcal, 1800);
+      assert.equal(oldGoal.plan_json, null);
       upgraded.close();
       // Opening again must not try to add the columns twice.
       openDb(file).close();

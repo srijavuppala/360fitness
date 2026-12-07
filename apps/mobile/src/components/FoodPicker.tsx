@@ -7,6 +7,7 @@ import {
   type Food,
   type FoodCategory,
 } from "../lib/foods";
+import { afterText } from "../lib/nutrition";
 import { colors as c } from "../theme";
 import { Chip, Field, Icon } from "./ui";
 
@@ -28,11 +29,18 @@ export function PortionChips({
   food,
   servings,
   onChange,
+  kcalLeft = null,
+  when = "today",
 }: {
   food: Food;
   servings: number;
   onChange(n: number): void;
+  /** Calories left today before this food, to show what it does to the goal. */
+  kcalLeft?: number | null;
+  when?: string;
 }) {
+  const portionKcal = scaleFood(food, servings).kcal;
+  const over = kcalLeft !== null && portionKcal > kcalLeft;
   const options = [...new Set<number>([...portions, servings])].sort(
     (a, b) => a - b,
   );
@@ -53,6 +61,11 @@ export function PortionChips({
       <Text style={s.total} accessibilityLiveRegion="polite">
         {portionSummary(food, servings)}
       </Text>
+      {kcalLeft !== null ? (
+        <Text style={[s.after, over && s.afterOver]}>
+          {afterText(kcalLeft, portionKcal, when)}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -73,6 +86,9 @@ export function FoodPicker({
   onPick,
   onServings,
   onTypeInstead,
+  reasons = {},
+  kcalLeft = null,
+  when = "today",
 }: {
   query: string;
   onQuery(q: string): void;
@@ -85,12 +101,17 @@ export function FoodPicker({
   onPick(food: Food | null): void;
   onServings(n: number): void;
   onTypeInstead(name: string): void;
+  /** A short reason each food suits the goal, keyed by food id. */
+  reasons?: Record<string, string>;
+  kcalLeft?: number | null;
+  when?: string;
 }) {
   return (
     <View style={{ gap: 12 }}>
       <Field
         label="Search common foods"
-        placeholder="Roti, oatmeal, apple…"
+        placeholder="Type a food: roti, eggs, apple…"
+        hint="Suggestions show as you type, even with a typo."
         value={query}
         onChangeText={onQuery}
         autoCorrect={false}
@@ -136,6 +157,9 @@ export function FoodPicker({
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={s.name}>{food.name}</Text>
                     <Text style={s.small}>{food.serving}</Text>
+                    {reasons[food.id] ? (
+                      <Text style={s.why}>{reasons[food.id]}</Text>
+                    ) : null}
                   </View>
                   <Text style={s.kcal}>{food.kcal} kcal</Text>
                   <Icon
@@ -150,6 +174,8 @@ export function FoodPicker({
                       food={food}
                       servings={servings}
                       onChange={onServings}
+                      kcalLeft={kcalLeft}
+                      when={when}
                     />
                   </View>
                 ) : null}
@@ -205,6 +231,9 @@ const s = StyleSheet.create({
   small: { fontSize: 12, color: c.muted },
   kcal: { fontSize: 14, fontWeight: "700", color: c.text },
   total: { fontSize: 14, fontWeight: "600", color: c.text },
+  after: { fontSize: 13, fontWeight: "600", color: c.primary },
+  afterOver: { color: c.danger },
+  why: { fontSize: 12, fontWeight: "600", color: c.primary },
   portion: { paddingHorizontal: 12, paddingBottom: 12 },
   empty: { gap: 6, paddingVertical: 4 },
   emptyText: { fontSize: 14, color: c.muted },

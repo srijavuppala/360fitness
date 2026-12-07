@@ -79,7 +79,12 @@ test("demo mode: the sample account opens with a fresh made-up week each time", 
   const day = (await import("../src/lib/dates")).today();
   const s = await localApi.summary(day);
   assert.equal(s.eaten.kcal, 570);
-  assert.equal(s.goals.kcal, 1800);
+  // The sample patient has a goal worked out from a plan, not typed numbers.
+  assert.equal(s.goals.plan?.direction, "lose");
+  const { planTargets } = await import("../src/lib/targets");
+  const t = planTargets(s.goals.plan!);
+  assert.equal(t.status, "ok");
+  if (t.status === "ok") assert.equal(s.goals.kcal, t.targets.kcal);
   assert.ok(s.week.days.some((d) => d.kcal > 0));
   assert.ok((await localApi.recentFoods()).length >= 4);
   await localApi.logout();
@@ -182,4 +187,58 @@ test("demo mode remembers the common food and portion, like the server", async (
     /check the highlighted fields/,
   );
   assert.equal((await localApi.meals("2026-12-09"))[0].servings, 1.5);
+});
+
+test("demo mode saves a goal plan and refuses odd goals, like the server", async () => {
+  const { token } = await localApi.register({
+    name: "Goal Tester",
+    email: "goal@example.com",
+    password: "made-up-pass",
+  });
+  setLocalToken(token);
+  const { planTargets, startingPlan } = await import("../src/lib/targets");
+  const plan = {
+    ...startingPlan,
+    direction: "lose" as const,
+    targetWeightKg: 65,
+  };
+  const t = planTargets(plan);
+  assert.equal(t.status, "ok");
+  if (t.status !== "ok") return;
+  const saved = await localApi.saveGoals({
+    kcal: t.targets.kcal,
+    proteinG: t.targets.proteinG,
+    carbsG: t.targets.carbsG,
+    fatG: t.targets.fatG,
+    workoutsPerWeek: 3,
+    note: null,
+    plan,
+  });
+  assert.deepEqual(saved.plan, plan);
+  assert.deepEqual((await localApi.goals()).plan, plan);
+
+  // Numbers from a doctor: no plan.
+  const typed = await localApi.saveGoals({
+    kcal: 1600,
+    proteinG: 80,
+    carbsG: 180,
+    fatG: 55,
+    workoutsPerWeek: 2,
+    note: "From my doctor",
+    plan: null,
+  });
+  assert.equal(typed.plan, null);
+
+  await assert.rejects(
+    localApi.saveGoals({ ...typed, kcal: 300 }),
+    /check the highlighted/i,
+  );
+  await assert.rejects(
+    localApi.saveGoals({
+      ...typed,
+      plan: { ...plan, pace: 2 } as unknown as typeof plan,
+    }),
+    /check the highlighted/i,
+  );
+  await localApi.deleteAccount("made-up-pass");
 });

@@ -31,6 +31,21 @@ export const deleteAccountBody = z.object({
 });
 export const profileBody = z.object({ name: text(60) });
 
+/** The inputs behind a worked-out goal. Same ranges as the app's planner. */
+export const goalPlan = z
+  .object({
+    direction: z.enum(["lose", "maintain", "gain"]),
+    sex: z.enum(["female", "male"]),
+    ageYears: z.number().min(18).max(100),
+    heightCm: z.number().min(120).max(230),
+    weightKg: z.number().min(30).max(300),
+    targetWeightKg: z.number().min(30).max(300),
+    activity: z.enum(["sitting", "light", "moderate", "very"]),
+    pace: z.union([z.literal(0.25), z.literal(0.5), z.literal(0.75)]),
+    units: z.enum(["us", "metric"]),
+  })
+  .strict();
+
 export const goalsBody = z.object({
   kcal: z.number().int().min(800).max(6000),
   proteinG: z.number().int().min(0).max(400),
@@ -38,6 +53,7 @@ export const goalsBody = z.object({
   fatG: z.number().int().min(0).max(300),
   workoutsPerWeek: z.number().int().min(0).max(14),
   note: z.string().trim().max(280).nullable().optional(),
+  plan: goalPlan.nullable().optional(),
 });
 
 export const mealTypes = ["breakfast", "lunch", "dinner", "snack"] as const;

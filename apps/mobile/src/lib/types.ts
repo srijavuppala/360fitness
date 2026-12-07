@@ -1,4 +1,5 @@
 import type { MealType } from "./nutrition";
+import type { GoalPlan } from "./targets";
 import type { Exercise, Goal, Place } from "./workouts";
 
 export type User = {
@@ -18,6 +19,11 @@ export type Goals = {
   workoutsPerWeek: number;
   /** Optional note, for example a target agreed with a doctor. */
   note: string | null;
+  /**
+   * The goal the numbers were worked out from, or null when the person typed
+   * them in (for example numbers from their doctor).
+   */
+  plan?: GoalPlan | null;
 };
 
 export type Meal = {

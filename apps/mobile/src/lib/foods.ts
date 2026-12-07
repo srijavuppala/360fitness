@@ -1,4 +1,5 @@
 import type { MealType } from "./nutrition";
+import type { Direction } from "./targets";
 
 /**
  * Common foods with typical calories, so a patient can log a meal by tapping
@@ -342,7 +343,34 @@ function score(food: Food, q: string): number {
     if (s && alias) s -= 5;
     best = Math.max(best, s);
   });
-  return best;
+  if (best || q.length < 4) return best;
+  // Close spellings still count, so "chapathi", "panner" and "biriyani" work.
+  const allowed = q.length >= 7 ? 2 : 1;
+  for (const name of names)
+    for (const word of [name, ...name.split(" ")])
+      if (
+        distance(word, q) <= allowed ||
+        (word.length > q.length && distance(word.slice(0, q.length), q) <= 1)
+      )
+        return 20;
+  return 0;
+}
+
+/** Edit distance between two short strings (letters added, removed or swapped). */
+export function distance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row[j] = Math.min(
+        prev[j] + 1,
+        row[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    prev = row;
+  }
+  return prev[b.length];
 }
 
 /**
@@ -423,4 +451,65 @@ export function suggestionsFor(mealType: MealType): Food[] {
   return picks[mealType]
     .map((id) => byId.get(id))
     .filter((food): food is Food => !!food);
+}
+
+/** Food groups that suit each meal, for goal picks beyond the popular few. */
+const mealGroups: Record<MealType, FoodCategory[]> = {
+  breakfast: ["breakfast", "fruit", "protein", "drinks"],
+  lunch: ["indian", "mains", "protein", "veg"],
+  dinner: ["indian", "mains", "protein", "veg"],
+  snack: ["snacks", "fruit", "drinks", "protein"],
+};
+
+export type GoalPick = { food: Food; why: string };
+
+/** Share of a food's calories that come from protein. */
+const proteinShare = (food: Food) =>
+  food.kcal > 0 ? (food.proteinG * 4) / food.kcal : 0;
+
+/** A short reason a food suits the goal, shown under its name. */
+export function pickReason(food: Food, direction: Direction): string {
+  if (proteinShare(food) >= 0.3) return "High protein";
+  if (food.kcal <= 100) return "Light";
+  if (direction === "gain" && food.kcal >= 250) return "Energy rich";
+  return "Fits what’s left";
+}
+
+/**
+ * Up to six foods that suit this meal, the person's goal and the calories
+ * left today. Losing weight favours protein and lighter foods; gaining
+ * favours more energy; keeping weight favours the usual picks. When little
+ * or nothing is left, only light foods are offered.
+ */
+export function goalPicks(
+  mealType: MealType,
+  direction: Direction,
+  kcalLeft: number,
+  count = 6,
+): GoalPick[] {
+  const popular = new Set(picks[mealType]);
+  const groups = new Set(mealGroups[mealType]);
+  const room = Math.max(kcalLeft, 120);
+  return foods
+    .map((food, i) => {
+      if (!popular.has(food.id) && !groups.has(food.category)) return null;
+      if (direction !== "gain" && food.kcal > room) return null;
+      if (
+        direction === "lose" &&
+        food.category === "drinks" &&
+        food.proteinG < 3
+      )
+        return null;
+      let score = popular.has(food.id) ? 3 : 0;
+      if (direction === "lose")
+        score += proteinShare(food) * 10 - food.kcal / 150;
+      else if (direction === "gain")
+        score += food.kcal / 150 + proteinShare(food) * 4;
+      else score += proteinShare(food) * 3;
+      return { food, i, score };
+    })
+    .filter((r): r is { food: Food; i: number; score: number } => !!r)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, count)
+    .map(({ food }) => ({ food, why: pickReason(food, direction) }));
 }

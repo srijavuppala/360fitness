@@ -16,22 +16,28 @@ import {
 } from "../../components/ui";
 import { api } from "../../lib/api";
 import { today } from "../../lib/dates";
-import { mealTypes } from "../../lib/nutrition";
+import { leftText, mealBudget, mealTypes } from "../../lib/nutrition";
 import { useLoader } from "../../lib/useLoader";
 import { colors as c } from "../../theme";
 
 export default function MealsScreen() {
   const [day, setDay] = useState(today());
   const { data, error, reload } = useLoader(() => api.meals(day), day);
+  const goals = useLoader(() => api.goals());
   const total = data?.reduce((sum, m) => sum + m.kcal, 0) ?? 0;
+  const goal = goals.data?.kcal ?? null;
 
   return (
     <Screen>
       <Eyebrow>Meals</Eyebrow>
       <Title>What you ate</Title>
       <Body muted>
-        {data ? `${total} kcal logged.` : " "} Add to any meal in a couple of
-        taps.
+        {data
+          ? goal
+            ? `${total} kcal logged, ${leftText(goal - total, day === today() ? "today" : "that day")}.`
+            : `${total} kcal logged.`
+          : " "}{" "}
+        Add to any meal in a couple of taps.
       </Body>
       <DateSwitcher day={day} onChange={setDay} />
       {error ? <Notice onRetry={reload}>{error}</Notice> : null}
@@ -75,12 +81,16 @@ export default function MealsScreen() {
                     />
                   ))}
                   <Text style={{ color: c.muted, fontSize: 13 }}>
-                    {kcal} kcal
+                    {goal
+                      ? `${kcal} of about ${mealBudget(goal, t.key)} kcal planned for ${t.label.toLowerCase()}`
+                      : `${kcal} kcal`}
                   </Text>
                 </>
               ) : (
                 <Text style={{ color: c.muted, fontSize: 14 }}>
-                  Nothing here yet.
+                  {goal
+                    ? `Nothing yet. About ${mealBudget(goal, t.key)} kcal fits your goal.`
+                    : "Nothing here yet."}
                 </Text>
               )}
             </Card>

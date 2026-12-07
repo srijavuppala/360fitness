@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { progress } from "../lib/nutrition";
+import { planLine } from "../lib/targets";
 import type { Summary } from "../lib/types";
 import { colors as c } from "../theme";
 import { CalorieRing } from "./CalorieRing";
@@ -9,6 +10,7 @@ import { Card, CardTitle, LinkText, ProgressBar } from "./ui";
 /** Daily nutrition: ring, eaten vs goal, and the three macro bars. */
 export function NutritionCard({ summary }: { summary: Summary }) {
   const { eaten, goals } = summary;
+  const goalText = planLine(goals.plan);
   const macros = [
     {
       label: "Protein",
@@ -23,11 +25,21 @@ export function NutritionCard({ summary }: { summary: Summary }) {
     <Card>
       <CardTitle
         right={
-          <LinkText label="Edit goals" onPress={() => router.push("/goals")} />
+          <LinkText
+            label={goals.plan || goals.note ? "Edit goal" : "Set your goal"}
+            onPress={() => router.push("/goals")}
+          />
         }
       >
         Daily nutrition
       </CardTitle>
+      {goalText ? (
+        <Text style={s.goalLine}>Goal: {goalText}</Text>
+      ) : !goals.note ? (
+        <Text style={s.goalLine}>
+          Set your goal and we’ll work out your daily calories.
+        </Text>
+      ) : null}
       <View style={s.row}>
         <CalorieRing eaten={eaten.kcal} goal={goals.kcal} />
         <View style={s.stats}>
@@ -73,4 +85,5 @@ const s = StyleSheet.create({
   macroLabel: { fontSize: 14, fontWeight: "600", color: c.text },
   macroValue: { fontSize: 13, color: c.muted },
   note: { fontSize: 13, color: c.muted, lineHeight: 19 },
+  goalLine: { fontSize: 14, fontWeight: "600", color: c.primary },
 });
