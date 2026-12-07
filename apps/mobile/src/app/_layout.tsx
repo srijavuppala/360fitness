@@ -72,6 +72,10 @@ export default function RootLayout() {
             />
             <Stack.Screen name="account" options={{ presentation: "modal" }} />
             <Stack.Screen name="workout/[id]" />
+            <Stack.Screen
+              name="session/[id]"
+              options={{ gestureEnabled: false }}
+            />
           </Stack>
         </SessionProvider>
       </PhoneFrame>

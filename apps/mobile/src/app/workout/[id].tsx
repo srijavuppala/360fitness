@@ -144,7 +144,15 @@ export default function WorkoutDetail() {
           {message ? <Text style={s.message}>{message}</Text> : null}
           {error ? <Notice>{error}</Notice> : null}
           <Button
+            label="Start workout"
+            icon="play"
+            onPress={() =>
+              router.push(`/session/${encodeURIComponent(plan.id)}`)
+            }
+          />
+          <Button
             label={message ? "Added to today" : "Add to today"}
+            kind="secondary"
             icon="add"
             onPress={addToToday}
             busy={busy}
