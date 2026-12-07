@@ -62,6 +62,8 @@ const serverApi = {
     request<AuthResult>("POST", "/auth/register", body),
   login: (body: { email: string; password: string }) =>
     request<AuthResult>("POST", "/auth/login", body),
+  google: (body: { idToken: string }) =>
+    request<AuthResult>("POST", "/auth/google", body),
   logout: () => request<void>("POST", "/auth/logout"),
   me: () => request<User>("GET", "/me"),
   updateMe: (body: { name: string }) => request<User>("PATCH", "/me", body),

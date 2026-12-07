@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,12 +10,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Body, Button, Field, Icon, LinkText, Notice } from "../components/ui";
+import { GOOGLE_WEB_CLIENT_ID, renderGoogleButton } from "../lib/googleWeb";
 import { ApiError } from "../lib/http";
 import { useSession } from "../lib/session";
 import { colors as c } from "../theme";
 
 export default function SignIn() {
-  const { user, signIn, signUp } = useSession();
+  const { user, signIn, signUp, signInWithGoogle } = useSession();
+  const googleBox = useRef<View>(null);
+  const showGoogle = Platform.OS === "web" && !!GOOGLE_WEB_CLIENT_ID;
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -23,6 +26,25 @@ export default function SignIn() {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!showGoogle || user) return;
+    const el = googleBox.current as unknown as HTMLElement | null;
+    if (!el) return;
+    renderGoogleButton(el, async (idToken) => {
+      setError(null);
+      setBusy(true);
+      try {
+        await signInWithGoogle(idToken);
+      } catch (e) {
+        setError(
+          e instanceof ApiError ? e.message : "Google sign-in did not work.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    }).catch(() => setError("Google sign-in did not load. Use email instead."));
+  }, [showGoogle, user, signInWithGoogle]);
 
   if (user) return <Redirect href="/today" />;
   const creating = mode === "sign-up";
@@ -77,6 +99,12 @@ export default function SignIn() {
             you set with your doctor.
           </Body>
           <View style={s.form}>
+            {showGoogle ? (
+              <>
+                <View ref={googleBox} style={s.google} />
+                <Text style={s.or}>or use your email</Text>
+              </>
+            ) : null}
             {creating ? (
               <Field
                 label="First name"
@@ -172,4 +200,6 @@ const s = StyleSheet.create({
     letterSpacing: -0.6,
   },
   form: { gap: 14, marginTop: 10 },
+  google: { minHeight: 44, alignItems: "center" },
+  or: { textAlign: "center", color: c.muted, fontSize: 13 },
 });

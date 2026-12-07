@@ -5,6 +5,7 @@
  * Demo only: never use it for real health data.
  */
 import { weekDays } from "./dates";
+import { verifyGoogleToken } from "./googleWeb";
 import { ApiError } from "./http";
 import type {
   Goals,
@@ -19,7 +20,7 @@ import type {
 
 const KEY = "fitness360.demo.v1";
 
-type StoredUser = User & { salt: string; pwHash: string };
+type StoredUser = User & { salt: string; pwHash: string; googleSub?: string };
 type Owned = {
   goals: Goals;
   meals: (Meal & { createdAt: string })[];
@@ -170,8 +171,39 @@ export const localApi = {
     const user = db.users.find(
       (u) => u.email === body.email.trim().toLowerCase(),
     );
-    if (!user || (await hash(body.password, user.salt)) !== user.pwHash)
+    if (
+      !user ||
+      !user.pwHash ||
+      (await hash(body.password, user.salt)) !== user.pwHash
+    )
       throw fail(401, "That email and password don't match.");
+    return startSession(user);
+  },
+
+  async google(body: { idToken: string }) {
+    let who: Awaited<ReturnType<typeof verifyGoogleToken>>;
+    try {
+      who = await verifyGoogleToken(body.idToken);
+    } catch {
+      throw fail(401, "Google sign-in could not be checked. Please try again.");
+    }
+    const db = load();
+    let user =
+      db.users.find((u) => u.googleSub === who.sub) ??
+      db.users.find((u) => u.email === who.email);
+    if (user) user.googleSub ??= who.sub;
+    else {
+      user = {
+        id: id(),
+        email: who.email,
+        name: who.name.split(" ")[0] || who.email.split("@")[0],
+        createdAt: new Date().toISOString(),
+        salt: id(),
+        pwHash: "",
+        googleSub: who.sub,
+      };
+      db.users.push(user);
+    }
     return startSession(user);
   },
 
@@ -193,7 +225,10 @@ export const localApi = {
 
   async deleteAccount(password: string) {
     const { user } = me();
-    if ((await hash(password, user.salt)) !== user.pwHash)
+    const ok = user.pwHash
+      ? (await hash(password, user.salt)) === user.pwHash
+      : password === "DELETE";
+    if (!ok)
       throw fail(401, "That password is not right.", {
         password: "Check your password",
       });

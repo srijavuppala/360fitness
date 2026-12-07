@@ -20,6 +20,7 @@ type Session = {
   user: User | null;
   signIn(email: string, password: string): Promise<void>;
   signUp(name: string, email: string, password: string): Promise<void>;
+  signInWithGoogle(idToken: string): Promise<void>;
   signOut(): Promise<void>;
   deleteAccount(password: string): Promise<void>;
   setUser(user: User): void;
@@ -100,6 +101,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         start(await api.login({ email, password })),
       signUp: async (name, email, password) =>
         start(await api.register({ name, email, password })),
+      signInWithGoogle: async (idToken) => start(await api.google({ idToken })),
       signOut: async () => {
         try {
           await api.logout();
