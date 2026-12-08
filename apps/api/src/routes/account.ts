@@ -49,6 +49,7 @@ export function accountRoutes(ctx: AppContext, q: Queries) {
       exportedAt: stamp(),
       account: map.toUser(ctx.findUser(id) as Row),
       goals: q.getGoals(id),
+      health: q.getHealth(id),
       meals: all(
         "SELECT * FROM meals WHERE user_id = ? ORDER BY date, created_at",
       ).map(map.toMeal),

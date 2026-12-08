@@ -70,8 +70,8 @@ that feature's screens), and `logic/` (pure functions, no React, unit tested).
 server.ts          starts the server
 app.ts             middleware, mounts every router, error handling
 context.ts         shared wiring: db, auth middleware, audit, encryption
-routes/            one router per area: auth, account, goals, meals,
-                   workouts, workoutLogs, clinician, admin
+routes/            one router per area: auth, account, goals, health,
+                   meals, workouts, workoutLogs, clinician, admin
 queries.ts         reads shared by several routes (goals, summary)
 mappers.ts         database rows to JSON, decrypting health fields
 validation.ts      zod schemas for every body and query

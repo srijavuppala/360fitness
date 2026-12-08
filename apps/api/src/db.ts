@@ -142,6 +142,14 @@ function migrate(db: DB) {
     );
     CREATE INDEX IF NOT EXISTS audit_log_subject ON audit_log(subject_id, at);
     CREATE INDEX IF NOT EXISTS audit_log_actor ON audit_log(actor_id, at);
+    -- Health conditions a person chose to share, as one sealed JSON value.
+    -- Only the owner reads it; it goes with the account.
+    CREATE TABLE IF NOT EXISTS health_profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      data TEXT NOT NULL,
+      consent_given_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
     -- Append-only: entries can be added, never changed or removed.
     CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
       BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;

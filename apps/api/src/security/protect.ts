@@ -57,6 +57,7 @@ export function protectDb(db: DB, cipher: FieldCipher) {
     sealColumns(db, "goals", "user_id", ["note", "plan_json"], seal);
     sealColumns(db, "workouts", "id", ["name", "exercises_json"], seal);
     sealColumns(db, "workout_logs", "id", ["title"], seal);
+    sealColumns(db, "health_profiles", "user_id", ["data"], seal);
     db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");

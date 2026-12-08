@@ -13,6 +13,14 @@ export function weekOf(date: string) {
   return { from: days[0], to: days[6], days };
 }
 
+export type HealthProfile = {
+  conditions: string[];
+  conditionOther: string | null;
+  /** When the person first agreed to share these answers. */
+  consentGivenAt: string;
+  updatedAt: string;
+};
+
 /**
  * Reads that more than one group of routes needs (a patient's own screens
  * and a clinician's view of the same patient, or the data export).
@@ -23,6 +31,27 @@ export function queries({ db, cipher, map }: AppContext) {
       db.prepare("SELECT * FROM goals WHERE user_id = ?").get(userId) as
         Row | undefined,
     );
+
+  /**
+   * The health conditions a person shared, or null. Only the owner's own
+   * routes and their data export call this; a clinician's view does not.
+   */
+  const getHealth = (userId: string): HealthProfile | null => {
+    const row = db
+      .prepare("SELECT * FROM health_profiles WHERE user_id = ?")
+      .get(userId) as Row | undefined;
+    if (!row) return null;
+    const saved = JSON.parse(cipher.open(row.data)) as {
+      conditions: string[];
+      conditionOther: string | null;
+    };
+    return {
+      conditions: saved.conditions,
+      conditionOther: saved.conditionOther ?? null,
+      consentGivenAt: String(row.consent_given_at),
+      updatedAt: String(row.updated_at),
+    };
+  };
 
   const mealsOn = (userId: string, date: string) =>
     (
@@ -104,7 +133,7 @@ export function queries({ db, cipher, map }: AppContext) {
     };
   }
 
-  return { getGoals, mealsOn, careTeamOf, summaryFor };
+  return { getGoals, getHealth, mealsOn, careTeamOf, summaryFor };
 }
 
 export type Queries = ReturnType<typeof queries>;

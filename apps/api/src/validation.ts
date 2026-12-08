@@ -56,6 +56,71 @@ export const goalsBody = z.object({
   plan: goalPlan.nullable().optional(),
 });
 
+/**
+ * Health conditions that may affect nutrition (same list as the app).
+ * Only the answers a rule uses are kept; see apps/mobile/src/features/health.
+ */
+export const conditionOptions = [
+  "Kidney-related condition",
+  "Diabetes (Type 1 / Type 2)",
+  "High blood pressure (Hypertension)",
+  "Liver-related condition",
+  "Thyroid-related condition",
+  "Heart-related condition",
+  "Other health condition",
+  "None of the above",
+  "Prefer not to disclose",
+] as const;
+const exclusiveConditions: readonly string[] = [
+  "None of the above",
+  "Prefer not to disclose",
+];
+const OTHER_CONDITION = "Other health condition";
+
+/**
+ * A person's health answers. Error messages never repeat what was sent,
+ * so health answers can't leak into logs or error text.
+ */
+export const healthBody = z
+  .object({
+    conditions: z
+      .array(z.enum(conditionOptions, { error: "Pick from the list" }), {
+        error: "Pick from the list",
+      })
+      .min(1, "Pick at least one answer")
+      .max(conditionOptions.length, "Pick each answer once"),
+    conditionOther: z
+      .string({ error: "Use a short note" })
+      .trim()
+      .min(1, "Use a short note")
+      .max(100, "Keep the note under 100 characters")
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .superRefine((body, ctx) => {
+    const list = body.conditions;
+    if (new Set(list).size !== list.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["conditions"],
+        message: "Pick each answer once",
+      });
+    if (list.length > 1 && list.some((c) => exclusiveConditions.includes(c)))
+      ctx.addIssue({
+        code: "custom",
+        path: ["conditions"],
+        message:
+          "“None of the above” and “Prefer not to disclose” can't be picked with other answers",
+      });
+    if (body.conditionOther && !list.includes(OTHER_CONDITION))
+      ctx.addIssue({
+        code: "custom",
+        path: ["conditionOther"],
+        message: "Add a note only with “Other health condition”",
+      });
+  });
+
 export const mealTypes = ["breakfast", "lunch", "dinner", "snack"] as const;
 export const mealBody = z.object({
   date: day,

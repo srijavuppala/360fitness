@@ -10,6 +10,7 @@ import { adminRoutes } from "./routes/admin.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { clinicianRoutes } from "./routes/clinician.ts";
 import { goalsRoutes } from "./routes/goals.ts";
+import { healthRoutes } from "./routes/health.ts";
 import { mealRoutes } from "./routes/meals.ts";
 import { workoutLogRoutes } from "./routes/workoutLogs.ts";
 import { workoutRoutes } from "./routes/workouts.ts";
@@ -51,6 +52,7 @@ export function createApp(db: DB, options: AppOptions = {}) {
   app.use(clinicianRoutes(ctx, q));
   app.use(adminRoutes(ctx));
   app.use(goalsRoutes(ctx, q));
+  app.use(healthRoutes(ctx, q));
   app.use(mealRoutes(ctx, q));
   app.use(workoutRoutes(ctx));
   app.use(workoutLogRoutes(ctx));
