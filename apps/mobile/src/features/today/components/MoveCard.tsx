@@ -4,7 +4,12 @@ import { progress } from "../../nutrition/logic/nutrition";
 import type { Summary, WorkoutLog } from "../../../api/types";
 import { colors as c } from "../../../shared/ui/theme";
 import { SessionRow } from "../../workouts/components/SessionRow";
-import { Button, Card, CardTitle, ProgressBar } from "../../../shared/ui/components";
+import {
+  Button,
+  Card,
+  CardTitle,
+  ProgressBar,
+} from "../../../shared/ui/components";
 
 /** "Move your way": today's sessions and the week's workout goal. */
 export function MoveCard({

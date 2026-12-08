@@ -33,8 +33,7 @@ export default function GuidedSession() {
   const id = params.id;
   const template = findTemplate(id);
   const saved = useLoader(
-    async () =>
-      template ? undefined : (await api.workouts()).find((w) => w.id === id),
+    async () => (template ? undefined : await api.workouts.get(id)),
     id,
   );
   const plan: WorkoutPlan | undefined = template ?? saved.data;
@@ -321,9 +320,9 @@ function Finished({
     try {
       if (logId) {
         // It was on the plan: tick that session off instead of adding another.
-        await api.updateWorkoutLog(logId, { status: "done", minutes });
+        await api.workoutLogs.update(logId, { status: "done", minutes });
       } else {
-        await api.addWorkoutLog({
+        await api.workoutLogs.add({
           date: today(),
           title: plan.name,
           minutes,

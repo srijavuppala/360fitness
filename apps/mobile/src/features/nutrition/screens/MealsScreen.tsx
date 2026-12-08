@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { AppHeader } from "../../account/components/AppHeader";
 import { useState } from "react";
 import { Text } from "react-native";
 import { DateSwitcher } from "../../../shared/ui/DateSwitcher";
@@ -22,13 +23,13 @@ import { colors as c } from "../../../shared/ui/theme";
 
 export default function MealsScreen() {
   const [day, setDay] = useState(today());
-  const { data, error, reload } = useLoader(() => api.meals(day), day);
-  const goals = useLoader(() => api.goals());
+  const { data, error, reload } = useLoader(() => api.meals.onDay(day), day);
+  const goals = useLoader(() => api.goals.get());
   const total = data?.reduce((sum, m) => sum + m.kcal, 0) ?? 0;
   const goal = goals.data?.kcal ?? null;
 
   return (
-    <Screen>
+    <Screen header={<AppHeader />}>
       <Eyebrow>Meals</Eyebrow>
       <Title>What you ate</Title>
       <Body muted>

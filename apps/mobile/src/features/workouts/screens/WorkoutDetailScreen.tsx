@@ -4,7 +4,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityTile } from "../components/ActivityTile";
 import { BodyFigures } from "../components/BodyFigure";
-import { Button, Chip, Icon, Loading, Notice } from "../../../shared/ui/components";
+import {
+  Button,
+  Chip,
+  Icon,
+  Loading,
+  Notice,
+} from "../../../shared/ui/components";
 import { api } from "../../../api/client";
 import { dayLabel, today } from "../../../shared/lib/dates";
 import { ApiError } from "../../../api/http";
@@ -31,8 +37,7 @@ export default function WorkoutDetail() {
   const isToday = day === today();
   const template = findTemplate(id);
   const saved = useLoader(
-    async () =>
-      template ? undefined : (await api.workouts()).find((w) => w.id === id),
+    async () => (template ? undefined : await api.workouts.get(id)),
     id,
   );
   const plan: WorkoutPlan | undefined = template ?? saved.data;
@@ -45,7 +50,7 @@ export default function WorkoutDetail() {
     setBusy(true);
     setError(null);
     try {
-      await api.addWorkoutLog({
+      await api.workoutLogs.add({
         date: day,
         title: plan.name,
         minutes: plan.minutes,
@@ -69,7 +74,7 @@ export default function WorkoutDetail() {
     if (!plan || template) return;
     setBusy(true);
     try {
-      await api.deleteWorkout(plan.id);
+      await api.workouts.remove(plan.id);
       router.back();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't delete it.");

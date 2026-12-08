@@ -1,3 +1,5 @@
+import { router } from "expo-router";
+import { AppHeader } from "../../account/components/AppHeader";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { DateSwitcher } from "../../../shared/ui/DateSwitcher";
@@ -5,6 +7,7 @@ import { MealRow } from "../../nutrition/components/MealRow";
 import { NutritionCard } from "../../nutrition/components/NutritionCard";
 import { SessionRow } from "../../workouts/components/SessionRow";
 import {
+  Button,
   Card,
   CardTitle,
   Eyebrow,
@@ -24,15 +27,15 @@ export default function DiaryScreen() {
   const [day, setDay] = useState(today());
   const { data, error, reload } = useLoader(async () => {
     const [summary, meals, sessions] = await Promise.all([
-      api.summary(day),
-      api.meals(day),
-      api.workoutLogs(day, day),
+      api.summary.forDay(day),
+      api.meals.onDay(day),
+      api.workoutLogs.inRange(day, day),
     ]);
     return { summary, meals, sessions };
   }, day);
 
   return (
-    <Screen>
+    <Screen header={<AppHeader />}>
       <Eyebrow>Your record</Eyebrow>
       <Title>Diary</Title>
       <DateSwitcher day={day} onChange={setDay} />
@@ -91,6 +94,12 @@ export default function DiaryScreen() {
             )}
           </Card>
           <WeekChart summary={data.summary} selected={day} />
+          <Button
+            label="See all history"
+            kind="secondary"
+            icon="time-outline"
+            onPress={() => router.push("/history")}
+          />
         </>
       )}
     </Screen>

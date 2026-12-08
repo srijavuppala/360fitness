@@ -44,16 +44,21 @@ All but `/health`, `/auth/register` and `/auth/login` need
 | `POST /auth/logout`                                                     | Ends this sign-in                          |
 | `GET /me`, `PATCH /me`, `DELETE /me`                                    | Profile; delete needs the password         |
 | `GET /goals`, `PUT /goals`                                              | Daily targets and workouts a week          |
-| `GET /meals?date=`, `GET /meals/recent`                                 | A day's meals; recent foods for quick add  |
+| `GET /meals?date=`, `GET /meals/recent`, `GET /meals/history`           | A day's meals; recent foods; all (paged)   |
 | `POST /meals`, `PATCH/DELETE /meals/:id`                                | Log, edit, remove                          |
-| `GET/POST /workouts`, `PUT/DELETE /workouts/:id`                        | Saved workouts                             |
-| `GET /workout-logs?from=&to=`, `POST`, `PATCH/DELETE /workout-logs/:id` | Planned and done sessions                  |
+| `GET/POST /workouts`, `GET/PUT/DELETE /workouts/:id`                    | Saved workouts (list is paged)             |
+| `GET /workout-logs?from=&to=`, `POST`, `PATCH/DELETE /workout-logs/:id` | Planned and done sessions (92 days max)    |
+| `GET /workout-logs/history?status=`                                     | Past sessions, newest first (paged)        |
 | `GET /summary?date=`                                                    | The day's totals and the week's progress   |
 | `GET /me/export`                                                        | Everything stored about you, as a file     |
-| `GET /me/audit`                                                         | Who opened or changed your record          |
+| `GET /me/audit`                                                         | Who opened or changed your record (paged)  |
 | `GET/POST /me/care-team`, `DELETE /me/care-team/:id`                    | Share with a clinician, or stop sharing    |
 | `GET /patients`, `GET /patients/:id/summary`, `GET /patients/:id/meals` | Clinicians: patients who shared, read-only |
 | `GET /admin/audit?userId=`                                              | Admins: the audit log, no health data      |
+
+Lists marked paged return `{ items, nextCursor }`. Pass `limit` (1 to 100,
+default 20) and, for the next page, `cursor=<nextCursor>`. See
+[ARCHITECTURE.md](../../ARCHITECTURE.md#pagination).
 
 ## Security notes
 

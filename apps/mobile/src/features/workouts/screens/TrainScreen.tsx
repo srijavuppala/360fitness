@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { AppHeader } from "../../account/components/AppHeader";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PlanCard } from "../components/PlanCard";
@@ -26,19 +27,24 @@ import {
 } from "../../../shared/lib/dates";
 import { ApiError } from "../../../api/http";
 import { useLoader } from "../../../shared/hooks/useLoader";
+import { usePagedList } from "../../../shared/hooks/usePagedList";
 import { templateSections, type WorkoutPlan } from "../logic/workouts";
 import { colors as c } from "../../../shared/ui/theme";
+
+/** How many saved workouts show before "Show more". */
+const SAVED_PAGE = 5;
 
 export default function TrainScreen() {
   const [selected, setSelected] = useState(today());
   const days = weekDays(selected);
-  const { data, error, reload } = useLoader(async () => {
-    const [logs, saved] = await Promise.all([
-      api.workoutLogs(days[0], days[6]),
-      api.workouts(),
-    ]);
-    return { logs, saved };
-  }, days[0]);
+  const { data, error, reload } = useLoader(
+    async () => ({ logs: await api.workoutLogs.inRange(days[0], days[6]) }),
+    days[0],
+  );
+  // Saved workouts can grow without limit, so they load a few at a time.
+  const saved = usePagedList((cursor) =>
+    api.workouts.list({ limit: SAVED_PAGE, cursor }),
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -46,7 +52,7 @@ export default function TrainScreen() {
     setBusyId(plan.id);
     setMessage(null);
     try {
-      await api.addWorkoutLog({
+      await api.workoutLogs.add({
         date: selected,
         title: plan.name,
         minutes: plan.minutes,
@@ -69,7 +75,7 @@ export default function TrainScreen() {
     dayLogs.some((l) => l.refId === id && l.status === "planned");
 
   return (
-    <Screen>
+    <Screen header={<AppHeader />}>
       <Eyebrow>Your schedule</Eyebrow>
       <View style={s.titleRow}>
         <Title>Workout</Title>
@@ -176,7 +182,14 @@ export default function TrainScreen() {
       </Card>
 
       <Text style={s.section}>My workouts</Text>
-      {data && data.saved.length === 0 ? (
+      {saved.error ? (
+        <Notice onRetry={saved.reload}>{saved.error}</Notice>
+      ) : null}
+      {!saved.loaded ? (
+        saved.error ? null : (
+          <Loading />
+        )
+      ) : saved.items.length === 0 ? (
         <Card>
           <Text style={s.muted}>No saved workouts yet.</Text>
           <Button
@@ -192,7 +205,7 @@ export default function TrainScreen() {
           />
         </Card>
       ) : (
-        data?.saved.map((w) => (
+        saved.items.map((w) => (
           <PlanCard
             key={w.id}
             plan={w}
@@ -203,6 +216,15 @@ export default function TrainScreen() {
           />
         ))
       )}
+      {saved.hasMore ? (
+        <Button
+          label="Show more of my workouts"
+          kind="secondary"
+          icon="chevron-down"
+          busy={saved.loadingMore}
+          onPress={() => void saved.loadMore()}
+        />
+      ) : null}
 
       {templateSections.map((section) => (
         <View key={section.title} style={{ gap: 12 }}>

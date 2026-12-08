@@ -9,10 +9,15 @@ import {
   type ReactNode,
 } from "react";
 import { AppState, Platform, View } from "react-native";
-import { api, DEMO_MODE, setSessionToken, setUnauthorizedHandler } from "../../api/client";
+import {
+  api,
+  DEMO_MODE,
+  setSessionToken,
+  setUnauthorizedHandler,
+} from "../../api/client";
 import { ApiError } from "../../api/http";
 import { IDLE_NOTICE, idleCheck } from "./idle";
-import { localApi } from "../../api/demoApi";
+import { signInToSample } from "../../api/demoApi";
 import { clearToken, loadToken, saveToken } from "./tokenStore";
 import type { User } from "../../api/types";
 
@@ -47,7 +52,7 @@ async function checkSavedSignIn(): Promise<{
     const saved = await loadToken();
     if (!saved) return { user: null, error: null };
     setSessionToken(saved);
-    return { user: await api.me(), error: null };
+    return { user: await api.account.me(), error: null };
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
       setSessionToken(null);
@@ -97,14 +102,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       );
       if (next === "sign-out") {
         stopped = true;
-        void api
+        void api.auth
           .logout()
           .catch(() => undefined)
           .finally(() => void forget(IDLE_NOTICE));
       } else if (next === "ping") {
         lastPing.current = Date.now();
         // Lets the server know someone is still here; a 401 signs out.
-        void api.me().catch(() => undefined);
+        void api.account.me().catch(() => undefined);
       }
     };
     const timer = setInterval(check, 30_000);
@@ -170,23 +175,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       notice,
       keepActive,
       signIn: async (email, password) =>
-        start(await api.login({ email, password })),
+        start(await api.auth.login({ email, password })),
       signUp: async (name, email, password) =>
-        start(await api.register({ name, email, password })),
-      signInWithGoogle: async (idToken) => start(await api.google({ idToken })),
+        start(await api.auth.register({ name, email, password })),
+      signInWithGoogle: async (idToken) =>
+        start(await api.auth.google({ idToken })),
       trySample: DEMO_MODE
-        ? async () => start(await localApi.sample())
+        ? async () => start(await signInToSample())
         : undefined,
       signOut: async () => {
         try {
-          await api.logout();
+          await api.auth.logout();
         } catch {
           // Signing out on the phone still works when the server can't be reached.
         }
         await forget();
       },
       deleteAccount: async (password) => {
-        await api.deleteAccount(password);
+        await api.account.remove(password);
         await forget();
       },
     }),

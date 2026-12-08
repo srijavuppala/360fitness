@@ -13,7 +13,13 @@ import {
   type Suggestion,
 } from "../logic/nutrition";
 import { colors as c } from "../../../shared/ui/theme";
-import { Button, Chip, Field, Icon, LinkText } from "../../../shared/ui/components";
+import {
+  Button,
+  Chip,
+  Field,
+  Icon,
+  LinkText,
+} from "../../../shared/ui/components";
 
 const chipName = (sug: Suggestion) =>
   sug.servings && sug.servings !== 1
@@ -43,8 +49,8 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
   } | null>(null);
 
   useEffect(() => {
-    api
-      .recentFoods()
+    api.meals
+      .recent()
       .then((recent) => {
         setHistory(
           recent.map((r) => ({
@@ -66,7 +72,7 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
     setBusy(true);
     setErrors({});
     try {
-      const meal = await api.addMeal({
+      const meal = await api.meals.add({
         date: day,
         mealType,
         name: food.name.trim(),
@@ -111,7 +117,7 @@ export function QuickAdd({ day, onAdded }: { day: string; onAdded(): void }) {
   const undo = async () => {
     if (!added) return;
     try {
-      await api.deleteMeal(added.id);
+      await api.meals.remove(added.id);
       setAdded(null);
       onAdded();
     } catch {

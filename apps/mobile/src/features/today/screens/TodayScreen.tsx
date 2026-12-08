@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AppHeader } from "../../account/components/AppHeader";
 import {
   Body,
   Eyebrow,
@@ -21,9 +22,9 @@ export default function TodayScreen() {
   const [day, setDay] = useState(today());
   const { data, error, reload } = useLoader(async () => {
     const [summary, meals, sessions] = await Promise.all([
-      api.summary(day),
-      api.meals(day),
-      api.workoutLogs(day, day),
+      api.summary.forDay(day),
+      api.meals.onDay(day),
+      api.workoutLogs.inRange(day, day),
     ]);
     return { summary, meals, sessions };
   }, day);
@@ -31,7 +32,7 @@ export default function TodayScreen() {
   const first = user?.name.split(" ")[0] ?? "there";
 
   return (
-    <Screen>
+    <Screen header={<AppHeader />}>
       <Eyebrow>A little better, every day</Eyebrow>
       <Title>{isToday ? "Today" : "Your day"}</Title>
       <Body muted>Hi {first}, here’s how your day is going.</Body>

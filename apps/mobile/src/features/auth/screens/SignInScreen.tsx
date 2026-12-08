@@ -9,7 +9,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Body, Button, Field, Icon, LinkText, Notice } from "../../../shared/ui/components";
+import {
+  Body,
+  Button,
+  Field,
+  Icon,
+  LinkText,
+  Notice,
+} from "../../../shared/ui/components";
 import { googleAllowedHere, renderGoogleButton } from "../googleWeb";
 import { ApiError } from "../../../api/http";
 import { useSession } from "../session";

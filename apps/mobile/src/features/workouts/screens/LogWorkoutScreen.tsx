@@ -100,7 +100,7 @@ function ManualLog({ date }: { date: string }) {
     setBusy(true);
     setFormError(null);
     try {
-      await api.addWorkoutLog({
+      await api.workoutLogs.add({
         date,
         title: title.trim(),
         minutes: mins as number,

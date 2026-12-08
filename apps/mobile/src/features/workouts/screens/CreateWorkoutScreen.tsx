@@ -71,7 +71,7 @@ export default function CreateWorkout() {
     if (step < 3) return setStep(step + 1);
     setBusy(true);
     try {
-      const saved = await api.saveWorkout({
+      const saved = await api.workouts.save({
         name: name.trim(),
         goal,
         place,
@@ -79,7 +79,7 @@ export default function CreateWorkout() {
         exercises,
       });
       if (day)
-        await api.addWorkoutLog({
+        await api.workoutLogs.add({
           date: day,
           title: saved.name,
           minutes: saved.minutes,

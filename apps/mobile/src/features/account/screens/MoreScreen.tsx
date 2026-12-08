@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { AppHeader } from "../components/AppHeader";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -22,7 +23,7 @@ import { colors as c } from "../../../shared/ui/theme";
 
 export default function MoreScreen() {
   const { user, setUser, signOut } = useSession();
-  const goals = useLoader(() => api.goals());
+  const goals = useLoader(() => api.goals.get());
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export default function MoreScreen() {
     setBusy(true);
     setError(null);
     try {
-      setUser(await api.updateMe({ name: name.trim() }));
+      setUser(await api.account.update({ name: name.trim() }));
       setEditing(false);
     } catch (e) {
       setError(
@@ -47,7 +48,7 @@ export default function MoreScreen() {
 
   const g = goals.data;
   return (
-    <Screen>
+    <Screen header={<AppHeader />}>
       <Eyebrow>Settings</Eyebrow>
       <Title>More</Title>
 

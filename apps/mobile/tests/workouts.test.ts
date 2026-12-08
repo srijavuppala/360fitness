@@ -10,7 +10,10 @@ import {
   templates,
   totalSets,
 } from "../src/features/workouts/logic/workouts";
-import { buildSteps, estimateMinutes } from "../src/features/workouts/logic/guided";
+import {
+  buildSteps,
+  estimateMinutes,
+} from "../src/features/workouts/logic/guided";
 
 describe("workout templates", () => {
   it("have unique ids and valid exercises", () => {

@@ -50,7 +50,7 @@ const fields: {
 const paceNames = ["Gentle", "Steady", "Faster"];
 
 export default function GoalsScreen() {
-  const { data, error, reload } = useLoader(() => api.goals());
+  const { data, error, reload } = useLoader(() => api.goals.get());
   if (data) return <GoalsForm initial={data} />;
   return (
     <Sheet
@@ -123,7 +123,7 @@ function GoalsForm({ initial }: { initial: Goals }) {
     }
     setBusy(true);
     try {
-      await api.saveGoals(body);
+      await api.goals.save(body);
       router.back();
     } catch (e) {
       if (e instanceof ApiError) {

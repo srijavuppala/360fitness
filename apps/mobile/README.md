@@ -24,17 +24,15 @@ Release builds need an `https://` backend.
 ## Layout
 
 ```
-src/app/            screens (every file is a route)
-  (tabs)/           Today, Diary, Meals, Train, More
-  add-food.tsx      meal log with optional macros
-  goals.tsx         goals set with your doctor
-  log-workout.tsx   quick session
-  create-workout.tsx  4-step workout builder
-  workout/[id].tsx  workout details with the body map
-src/components/     shared UI (cards, ring, bars, body figure)
-src/lib/            API client, session, dates, nutrition and workout helpers
-tests/              unit tests for the helpers and API client
+src/app/        routes only: one-line files that point at a screen
+src/features/   one folder per area (auth, today, diary, nutrition,
+                workouts, account), each with screens, components and logic
+src/api/        the typed data layer: server client, demo, paging
+src/shared/     UI kit, theme, hooks and date helpers used everywhere
+tests/          unit tests for the logic, paging and API client
 ```
+
+[ARCHITECTURE.md](../../ARCHITECTURE.md) explains the rules behind it.
 
 ## Checks
 

@@ -1,4 +1,6 @@
-export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+import type { MealType } from "../../../api/types";
+
+export type { MealType };
 
 export const mealTypes: { key: MealType; label: string }[] = [
   { key: "breakfast", label: "Breakfast" },

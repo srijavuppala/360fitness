@@ -8,28 +8,20 @@
  *  - adults (19+) only; no weight-loss goal below a BMI of 18.5.
  * These are general estimates, not medical advice. A doctor's numbers win.
  */
+import type {
+  ActivityLevel,
+  Direction,
+  GoalPlan,
+  Pace,
+  Sex,
+  Units,
+} from "../../../api/types";
+
+export type { Direction, GoalPlan, Pace, Sex, Units };
+export type Activity = ActivityLevel;
+
 export const FORMULA_VERSION = "DRI_EER_2023_v1";
-
-export type Sex = "female" | "male";
-export type Activity = "sitting" | "light" | "moderate" | "very";
-export type Direction = "lose" | "maintain" | "gain";
-export type Units = "us" | "metric";
-export const paces = [0.25, 0.5, 0.75] as const;
-export type Pace = (typeof paces)[number];
-
-/** What a person tells us; weights and heights are always stored in kg and cm. */
-export type GoalPlan = {
-  direction: Direction;
-  sex: Sex;
-  ageYears: number;
-  heightCm: number;
-  weightKg: number;
-  targetWeightKg: number;
-  activity: Activity;
-  /** kg a week, when losing or gaining. */
-  pace: Pace;
-  units: Units;
-};
+export const paces = [0.25, 0.5, 0.75] as const satisfies readonly Pace[];
 
 export type PlanTargets = {
   kcal: number;

@@ -14,7 +14,6 @@ import {
   type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useSession } from "../../features/auth/session";
 import { colors as c, radius, shadow, space } from "./theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -31,37 +30,16 @@ export function Icon({
   return <Ionicons name={name} size={size} color={color} />;
 }
 
-/** Leaf mark, app name and the avatar that opens More. */
-export function AppHeader() {
-  const { user } = useSession();
-  const initial = (user?.name ?? "?").trim().charAt(0).toUpperCase() || "?";
-  return (
-    <View style={s.header}>
-      <View style={s.brand}>
-        <View style={s.leaf}>
-          <Icon name="leaf" size={16} color={c.onPrimary} />
-        </View>
-        <Text style={s.brandText}>360 fitness</Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Open your account"
-        onPress={() => router.navigate("/more")}
-        style={s.avatar}
-      >
-        <Text style={s.avatarText}>{initial}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-/** A tab screen: header, then scrolling content on the warm background. */
+/**
+ * A screen: an optional header (tabs pass the app header), then scrolling
+ * content on the warm background.
+ */
 export function Screen({
   children,
-  header = true,
+  header = null,
 }: {
   children: ReactNode;
-  header?: boolean;
+  header?: ReactNode;
 }) {
   return (
     <SafeAreaView style={s.safe} edges={["top"]}>
@@ -69,7 +47,7 @@ export function Screen({
         contentContainerStyle={s.scroll}
         keyboardShouldPersistTaps="handled"
       >
-        {header ? <AppHeader /> : null}
+        {header}
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -374,38 +352,6 @@ const s = StyleSheet.create({
     width: "100%",
     alignSelf: "center",
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 4,
-  },
-  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  leaf: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: c.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandText: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: c.text,
-    letterSpacing: -0.3,
-  },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: c.primary, fontWeight: "700", fontSize: 15 },
   sheetHeader: {
     flexDirection: "row",
     alignItems: "center",

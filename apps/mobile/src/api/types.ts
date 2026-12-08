@@ -1,6 +1,48 @@
-import type { MealType } from "../features/nutrition/logic/nutrition";
-import type { GoalPlan } from "../features/nutrition/logic/targets";
-import type { Exercise, Goal, Place } from "../features/workouts/logic/workouts";
+/**
+ * The shapes the server sends and accepts. Feature code imports them from
+ * here, so the data layer never depends on a feature.
+ */
+
+export type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+
+export type Sex = "female" | "male";
+export type ActivityLevel = "sitting" | "light" | "moderate" | "very";
+export type Direction = "lose" | "maintain" | "gain";
+export type Units = "us" | "metric";
+/** kg a week, when losing or gaining. */
+export type Pace = 0.25 | 0.5 | 0.75;
+
+/** What a person tells us; weights and heights are always stored in kg and cm. */
+export type GoalPlan = {
+  direction: Direction;
+  sex: Sex;
+  ageYears: number;
+  heightCm: number;
+  weightKg: number;
+  targetWeightKg: number;
+  activity: ActivityLevel;
+  /** kg a week, when losing or gaining. */
+  pace: Pace;
+  units: Units;
+};
+
+export type Muscle =
+  "Legs" | "Glutes" | "Core" | "Chest" | "Back" | "Shoulders" | "Arms";
+export type Place = "home" | "gym" | "outdoors";
+export type WorkoutGoal = "build-muscle" | "get-stronger" | "move-unwind";
+
+export type Exercise = {
+  name: string;
+  muscle?: Muscle | string;
+  sets: number;
+  reps?: number;
+  seconds?: number;
+  tip?: string;
+  /** Seconds of rest between this move's sets (default 45, 0 for none). */
+  rest?: number;
+  /** What to do during that rest, e.g. "Walk easy" or "Switch sides". */
+  restNote?: string;
+};
 
 export type User = {
   id: string;
@@ -50,7 +92,7 @@ export type RecentFood = Pick<
 export type SavedWorkout = {
   id: string;
   name: string;
-  goal: Goal;
+  goal: WorkoutGoal;
   place: Place;
   minutes: number;
   exercises: Exercise[];

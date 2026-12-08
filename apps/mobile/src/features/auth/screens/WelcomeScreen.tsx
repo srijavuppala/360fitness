@@ -1,6 +1,12 @@
 import { Redirect } from "expo-router";
 import { View } from "react-native";
-import { Body, Button, Loading, Notice, Title } from "../../../shared/ui/components";
+import {
+  Body,
+  Button,
+  Loading,
+  Notice,
+  Title,
+} from "../../../shared/ui/components";
 import { useSession } from "../session";
 import { colors } from "../../../shared/ui/theme";
 

@@ -1,21 +1,13 @@
+/**
+ * The one place screens get data from: `api` answers every call in the
+ * contract, from the server, or from this device in demo mode.
+ */
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import type { Api } from "./contract";
+import { demoApi, setDemoToken, setDemoUnauthorizedHandler } from "./demoApi";
 import { createClient } from "./http";
-import {
-  localApi,
-  setLocalToken,
-  setLocalUnauthorizedHandler,
-} from "./demoApi";
-import type {
-  Goals,
-  Meal,
-  NewMeal,
-  RecentFood,
-  SavedWorkout,
-  Summary,
-  User,
-  WorkoutLog,
-} from "./types";
+import { createServerApi } from "./server";
 
 /**
  * Where the API runs. Set EXPO_PUBLIC_API_URL for a deployed server.
@@ -34,19 +26,19 @@ function resolveApiUrl(): string {
 
 export const API_URL = resolveApiUrl();
 
-let token: string | null = null;
-let onUnauthorized: ((message?: string) => void) | undefined;
-
 /** Demo mode keeps every account and log on this device, for the public demo link. */
 export const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "1";
 
+let token: string | null = null;
+let onUnauthorized: ((message?: string) => void) | undefined;
+
 export function setSessionToken(value: string | null) {
   token = value;
-  setLocalToken(value);
+  setDemoToken(value);
 }
 export function setUnauthorizedHandler(handler: (message?: string) => void) {
   onUnauthorized = handler;
-  setLocalUnauthorizedHandler(handler);
+  setDemoUnauthorizedHandler(handler);
 }
 
 const request = createClient({
@@ -55,47 +47,7 @@ const request = createClient({
   onUnauthorized: (message) => onUnauthorized?.(message),
 });
 
-type AuthResult = { token: string; user: User };
+export const api: Api = DEMO_MODE ? demoApi : createServerApi(request);
 
-const serverApi = {
-  register: (body: { email: string; password: string; name: string }) =>
-    request<AuthResult>("POST", "/auth/register", body),
-  login: (body: { email: string; password: string }) =>
-    request<AuthResult>("POST", "/auth/login", body),
-  google: (body: { idToken: string }) =>
-    request<AuthResult>("POST", "/auth/google", body),
-  logout: () => request<void>("POST", "/auth/logout"),
-  me: () => request<User>("GET", "/me"),
-  updateMe: (body: { name: string }) => request<User>("PATCH", "/me", body),
-  deleteAccount: (password: string) =>
-    request<void>("DELETE", "/me", { password }),
-
-  goals: () => request<Goals>("GET", "/goals"),
-  saveGoals: (body: Goals) => request<Goals>("PUT", "/goals", body),
-  summary: (date: string) => request<Summary>("GET", `/summary?date=${date}`),
-
-  meals: (date: string) => request<Meal[]>("GET", `/meals?date=${date}`),
-  recentFoods: () => request<RecentFood[]>("GET", "/meals/recent"),
-  addMeal: (body: NewMeal) => request<Meal>("POST", "/meals", body),
-  updateMeal: (id: string, body: Partial<NewMeal>) =>
-    request<Meal>("PATCH", `/meals/${id}`, body),
-  deleteMeal: (id: string) => request<void>("DELETE", `/meals/${id}`),
-
-  workouts: () => request<SavedWorkout[]>("GET", "/workouts"),
-  saveWorkout: (body: Omit<SavedWorkout, "id">) =>
-    request<SavedWorkout>("POST", "/workouts", body),
-  deleteWorkout: (id: string) => request<void>("DELETE", `/workouts/${id}`),
-
-  workoutLogs: (from: string, to: string) =>
-    request<WorkoutLog[]>("GET", `/workout-logs?from=${from}&to=${to}`),
-  addWorkoutLog: (body: Omit<WorkoutLog, "id" | "doneAt">) =>
-    request<WorkoutLog>("POST", "/workout-logs", body),
-  updateWorkoutLog: (
-    id: string,
-    body: Partial<Pick<WorkoutLog, "status" | "date" | "minutes" | "title">>,
-  ) => request<WorkoutLog>("PATCH", `/workout-logs/${id}`, body),
-  deleteWorkoutLog: (id: string) =>
-    request<void>("DELETE", `/workout-logs/${id}`),
-};
-
-export const api: typeof serverApi = DEMO_MODE ? localApi : serverApi;
+export type { Api } from "./contract";
+export type { Page, PageRequest } from "./pagination";

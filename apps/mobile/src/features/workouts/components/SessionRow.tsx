@@ -45,7 +45,7 @@ export function SessionRow({
           hitSlop={10}
           disabled={busy}
           onPress={() =>
-            act(() => api.updateWorkoutLog(log.id, { status: "done" }))
+            act(() => api.workoutLogs.update(log.id, { status: "done" }))
           }
           style={({ pressed }) => pressed && { opacity: 0.6 }}
         >
@@ -72,7 +72,7 @@ export function SessionRow({
             kind="danger"
             small
             busy={busy}
-            onPress={() => act(() => api.deleteWorkoutLog(log.id))}
+            onPress={() => act(() => api.workoutLogs.remove(log.id))}
           />
         </View>
       ) : (
@@ -97,7 +97,7 @@ export function SessionRow({
               small
               busy={busy}
               onPress={() =>
-                act(() => api.updateWorkoutLog(log.id, { status: "planned" }))
+                act(() => api.workoutLogs.update(log.id, { status: "planned" }))
               }
               accessibilityLabel={`Mark ${log.title} as not done`}
             />
@@ -108,7 +108,7 @@ export function SessionRow({
               small
               busy={busy}
               onPress={() =>
-                act(() => api.updateWorkoutLog(log.id, { status: "done" }))
+                act(() => api.workoutLogs.update(log.id, { status: "done" }))
               }
               accessibilityLabel={`Mark ${log.title} done`}
             />

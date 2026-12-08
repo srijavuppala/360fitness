@@ -12,6 +12,7 @@ import {
   Sheet,
 } from "../../../shared/ui/components";
 import { api } from "../../../api/client";
+import { firstOf } from "../../../api/pagination";
 import { dayLabel, today } from "../../../shared/lib/dates";
 import {
   foodById,
@@ -43,6 +44,9 @@ import { colors as c } from "../../../shared/ui/theme";
 
 const portionName = (name: string, servings: number) =>
   servings === 1 ? name : `${name} ×${portionLabel(servings)}`;
+
+/** Foods shown at once before "Show more". */
+const FOOD_PAGE = 12;
 
 export default function AddFood() {
   const params = useLocalSearchParams<{
@@ -78,8 +82,8 @@ export default function AddFood() {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<{ id: string; text: string } | null>(null);
-  const recent = useLoader(() => api.recentFoods());
-  const day = useLoader(() => api.summary(date), date);
+  const recent = useLoader(() => api.meals.recent());
+  const day = useLoader(() => api.summary.forDay(date), date);
   const [loaded, setLoaded] = useState(!mealId);
   /** Calories of the meal being edited, which are already counted today. */
   const [editKcal, setEditKcal] = useState(0);
@@ -96,8 +100,8 @@ export default function AddFood() {
   // portion chips back; a typed one gets the typed form.
   useEffect(() => {
     if (!mealId) return;
-    api
-      .meals(date)
+    api.meals
+      .onDay(date)
       .then((meals) => {
         const m = meals.find((x) => x.id === mealId);
         if (!m) {
@@ -141,7 +145,7 @@ export default function AddFood() {
             ? "Popular snacks"
             : `Popular for ${mealTypeLabel(mealType).toLowerCase()}`,
       };
-    const found = searchFoods(query, category).slice(0, 25);
+    const found = searchFoods(query, category);
     const label = foodCategories.find((x) => x.key === category)?.label;
     if (q && !found.length && !category)
       return {
@@ -156,6 +160,13 @@ export default function AddFood() {
         : `${label} foods`,
     };
   }, [query, category, mealType, direction, kcalLeft, goals?.plan]);
+
+  // Long result lists show a page at a time; a new search starts over.
+  const searchKey = `${query.trim()}|${category ?? ""}`;
+  const [more, setMore] = useState({ key: "", count: FOOD_PAGE });
+  const count = more.key === searchKey ? more.count : FOOD_PAGE;
+  const { shown, remaining } = firstOf(results, count);
+  const showMore = () => setMore({ key: searchKey, count: count + FOOD_PAGE });
 
   const pick = (food: Food | null) => {
     setPicked(food);
@@ -185,7 +196,7 @@ export default function AddFood() {
     setBusy(true);
     setFormError(null);
     try {
-      await api.addMeal({
+      await api.meals.add({
         date,
         mealType,
         name: r.name,
@@ -216,11 +227,11 @@ export default function AddFood() {
     };
     try {
       if (mealId) {
-        await api.updateMeal(mealId, meal);
+        await api.meals.update(mealId, meal);
         router.back();
         return;
       }
-      const saved = await api.addMeal(meal);
+      const saved = await api.meals.add(meal);
       // Stay open so the next part of the meal is one tap away.
       const left =
         kcalLeft === null ? "" : ` ${leftText(kcalLeft - saved.kcal, when)}.`;
@@ -269,8 +280,8 @@ export default function AddFood() {
       servings: null,
     };
     try {
-      if (mealId) await api.updateMeal(mealId, meal);
-      else await api.addMeal(meal);
+      if (mealId) await api.meals.update(mealId, meal);
+      else await api.meals.add(meal);
       router.back();
     } catch (e) {
       setFormError(e instanceof ApiError ? e.message : "Couldn't save it.");
@@ -281,7 +292,7 @@ export default function AddFood() {
   const undo = async () => {
     if (!added) return;
     try {
-      await api.deleteMeal(added.id);
+      await api.meals.remove(added.id);
       setAdded(null);
       recent.reload();
       day.reload();
@@ -415,7 +426,9 @@ export default function AddFood() {
           onQuery={setQuery}
           category={category}
           onCategory={setCategory}
-          results={results}
+          results={shown}
+          remaining={remaining}
+          onShowMore={showMore}
           heading={heading}
           picked={picked}
           servings={servings}

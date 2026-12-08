@@ -1,22 +1,8 @@
+import type { Exercise, Muscle, Place, WorkoutGoal } from "../../../api/types";
 import { buildSteps, estimateMinutes } from "./guided";
 
-export type Muscle =
-  "Legs" | "Glutes" | "Core" | "Chest" | "Back" | "Shoulders" | "Arms";
-export type Place = "home" | "gym" | "outdoors";
-export type Goal = "build-muscle" | "get-stronger" | "move-unwind";
-
-export type Exercise = {
-  name: string;
-  muscle?: Muscle | string;
-  sets: number;
-  reps?: number;
-  seconds?: number;
-  tip?: string;
-  /** Seconds of rest between this move's sets (default 45, 0 for none). */
-  rest?: number;
-  /** What to do during that rest, e.g. "Walk easy" or "Switch sides". */
-  restNote?: string;
-};
+export type { Exercise, Muscle, Place };
+export type Goal = WorkoutGoal;
 
 /** What kind of session a plan is, for its icon and colour. */
 export type Activity =

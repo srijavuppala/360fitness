@@ -6,8 +6,19 @@
  */
 import { addDays, today, weekDays } from "../shared/lib/dates";
 import { verifyGoogleToken } from "../features/auth/googleWeb";
+import type {
+  Api,
+  NewWorkout,
+  NewWorkoutLog,
+  WorkoutLogChange,
+} from "./contract";
 import { ApiError } from "./http";
-import { isPlan, planTargets, type GoalPlan } from "../features/nutrition/logic/targets";
+import { paginate } from "./pagination";
+import {
+  isPlan,
+  planTargets,
+  type GoalPlan,
+} from "../features/nutrition/logic/targets";
 import type {
   Goals,
   Meal,
@@ -25,7 +36,7 @@ type StoredUser = User & { salt: string; pwHash: string; googleSub?: string };
 type Owned = {
   goals: Goals;
   meals: (Meal & { createdAt: string })[];
-  workouts: SavedWorkout[];
+  workouts: (SavedWorkout & { createdAt?: string })[];
   logs: (WorkoutLog & { createdAt: string })[];
 };
 type Db = {
@@ -83,10 +94,10 @@ async function hash(password: string, salt: string): Promise<string> {
 let token: string | null = null;
 let onUnauthorized: ((message?: string) => void) | undefined;
 
-export function setLocalToken(value: string | null) {
+export function setDemoToken(value: string | null) {
   token = value;
 }
-export function setLocalUnauthorizedHandler(
+export function setDemoUnauthorizedHandler(
   handler: (message?: string) => void,
 ) {
   onUnauthorized = handler;
@@ -275,309 +286,361 @@ function fail(
   return new ApiError(status, message, fields);
 }
 
-export const localApi = {
-  async register(body: { email: string; password: string; name: string }) {
-    const db = load();
-    const email = body.email.trim().toLowerCase();
-    const fields: Record<string, string> = {};
-    if (!body.name.trim()) fields.name = "Add your first name";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      fields.email = "Enter a valid email";
-    if (body.password.length < 8) fields.password = "Use at least 8 characters";
-    if (Object.keys(fields).length)
-      throw fail(400, "Please check the highlighted fields.", fields);
-    if (db.users.some((u) => u.email === email))
-      throw fail(
-        409,
-        "An account with this email already exists on this device.",
-        {
-          email: "Already registered here. Sign in instead.",
-        },
-      );
-    const salt = id();
-    const user: StoredUser = {
+/** Newest first, ties broken by when it was added and then by id. */
+const byDateAdded = (row: { date: string; createdAt: string; id: string }) =>
+  `${row.date}|${row.createdAt}|${row.id}`;
+const byAdded = (row: { createdAt?: string; id: string }) =>
+  `${row.createdAt ?? ""}|${row.id}`;
+
+function stripWorkout(w: SavedWorkout & { createdAt?: string }): SavedWorkout {
+  const copy: SavedWorkout & { createdAt?: string } = { ...w };
+  delete copy.createdAt;
+  return copy;
+}
+
+function resetSampleAccount() {
+  const db = load();
+  let user = db.users.find((u) => u.email === SAMPLE_EMAIL);
+  if (!user) {
+    user = {
       id: id(),
-      email,
-      name: body.name.trim(),
+      email: SAMPLE_EMAIL,
+      name: "Sam",
       createdAt: new Date().toISOString(),
-      salt,
-      pwHash: await hash(body.password, salt),
+      salt: id(),
+      pwHash: "",
     };
     db.users.push(user);
-    return startSession(user);
-  },
+  }
+  db.data[user.id] = sampleData();
+  return startSession(user);
+}
 
-  async login(body: { email: string; password: string }) {
-    const db = load();
-    const user = db.users.find(
-      (u) => u.email === body.email.trim().toLowerCase(),
-    );
-    if (
-      !user ||
-      !user.pwHash ||
-      (await hash(body.password, user.salt)) !== user.pwHash
-    )
-      throw fail(401, "That email and password don't match.");
-    return startSession(user);
-  },
+/**
+ * Demo only: signs in to a made-up sample account, so people can look
+ * around without signing up. It starts fresh each time, dated to this week.
+ */
+export const signInToSample = () => done(resetSampleAccount());
 
-  async google(body: { idToken: string }) {
-    let who: Awaited<ReturnType<typeof verifyGoogleToken>>;
-    try {
-      who = await verifyGoogleToken(body.idToken);
-    } catch {
-      throw fail(401, "Google sign-in could not be checked. Please try again.");
-    }
-    const db = load();
-    let user =
-      db.users.find((u) => u.googleSub === who.sub) ??
-      db.users.find((u) => u.email === who.email);
-    if (user) user.googleSub ??= who.sub;
-    else {
-      user = {
+export const demoApi: Api = {
+  auth: {
+    async register(body) {
+      const db = load();
+      const email = body.email.trim().toLowerCase();
+      const fields: Record<string, string> = {};
+      if (!body.name.trim()) fields.name = "Add your first name";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        fields.email = "Enter a valid email";
+      if (body.password.length < 8)
+        fields.password = "Use at least 8 characters";
+      if (Object.keys(fields).length)
+        throw fail(400, "Please check the highlighted fields.", fields);
+      if (db.users.some((u) => u.email === email))
+        throw fail(
+          409,
+          "An account with this email already exists on this device.",
+          { email: "Already registered here. Sign in instead." },
+        );
+      const salt = id();
+      const user: StoredUser = {
         id: id(),
-        email: who.email,
-        name: who.name.split(" ")[0] || who.email.split("@")[0],
+        email,
+        name: body.name.trim(),
         createdAt: new Date().toISOString(),
-        salt: id(),
-        pwHash: "",
-        googleSub: who.sub,
+        salt,
+        pwHash: await hash(body.password, salt),
       };
       db.users.push(user);
-    }
-    return startSession(user);
+      return startSession(user);
+    },
+
+    async login(body) {
+      const db = load();
+      const user = db.users.find(
+        (u) => u.email === body.email.trim().toLowerCase(),
+      );
+      if (
+        !user ||
+        !user.pwHash ||
+        (await hash(body.password, user.salt)) !== user.pwHash
+      )
+        throw fail(401, "That email and password don't match.");
+      return startSession(user);
+    },
+
+    async google(body) {
+      let who: Awaited<ReturnType<typeof verifyGoogleToken>>;
+      try {
+        who = await verifyGoogleToken(body.idToken);
+      } catch {
+        throw fail(
+          401,
+          "Google sign-in could not be checked. Please try again.",
+        );
+      }
+      const db = load();
+      let user =
+        db.users.find((u) => u.googleSub === who.sub) ??
+        db.users.find((u) => u.email === who.email);
+      if (user) user.googleSub ??= who.sub;
+      else {
+        user = {
+          id: id(),
+          email: who.email,
+          name: who.name.split(" ")[0] || who.email.split("@")[0],
+          createdAt: new Date().toISOString(),
+          salt: id(),
+          pwHash: "",
+          googleSub: who.sub,
+        };
+        db.users.push(user);
+      }
+      return startSession(user);
+    },
+
+    logout() {
+      const db = load();
+      const uid = token ? db.sessions[token] : undefined;
+      if (token) delete db.sessions[token];
+      // The sample is made up and starts fresh each time: leave nothing behind.
+      const sample = db.users.find(
+        (u) => u.id === uid && u.email === SAMPLE_EMAIL,
+      );
+      if (sample) {
+        db.users = db.users.filter((u) => u.id !== sample.id);
+        delete db.data[sample.id];
+        for (const [t, owner] of Object.entries(db.sessions))
+          if (owner === sample.id) delete db.sessions[t];
+      }
+      save();
+      return done(undefined);
+    },
   },
 
-  /**
-   * Demo only: signs in to a made-up sample account, so people can look
-   * around without signing up. It starts fresh each time, dated to this week.
-   */
-  sample() {
-    const db = load();
-    let user = db.users.find((u) => u.email === SAMPLE_EMAIL);
-    if (!user) {
-      user = {
+  account: {
+    me: () => done(publicUser(me().user)),
+
+    update(body) {
+      const { user } = me();
+      user.name = body.name.trim() || user.name;
+      save();
+      return done(publicUser(user));
+    },
+
+    async remove(password) {
+      const { user } = me();
+      const ok = user.pwHash
+        ? (await hash(password, user.salt)) === user.pwHash
+        : password === "DELETE";
+      if (!ok)
+        throw fail(401, "That password is not right.", {
+          password: "Check your password",
+        });
+      const db = load();
+      db.users = db.users.filter((u) => u.id !== user.id);
+      delete db.data[user.id];
+      for (const [t, uid] of Object.entries(db.sessions))
+        if (uid === user.id) delete db.sessions[t];
+      save();
+    },
+  },
+
+  goals: {
+    get: () => done({ ...me().data.goals }),
+
+    save(body) {
+      const { data } = me();
+      const problem = goalsProblem(body);
+      if (problem) return Promise.reject(problem);
+      data.goals = { ...body, plan: body.plan ?? null };
+      save();
+      return done({ ...data.goals });
+    },
+  },
+
+  summary: {
+    forDay(date): Promise<Summary> {
+      const { data } = me();
+      const days = weekDays(date);
+      const from = days[0];
+      const to = days[6];
+      const onDay = data.meals.filter((m) => m.date === date);
+      const sum = (k: "kcal" | "proteinG" | "carbsG" | "fatG") =>
+        Math.round(onDay.reduce((s, m) => s + (m[k] ?? 0), 0) * 10) / 10;
+      const logs = data.logs.filter((l) => l.date >= from && l.date <= to);
+      const doneOn = (d: string) =>
+        logs.filter((l) => l.date === d && l.status === "done").length;
+      return done({
+        date,
+        goals: { ...data.goals },
+        eaten: {
+          kcal: sum("kcal"),
+          proteinG: sum("proteinG"),
+          carbsG: sum("carbsG"),
+          fatG: sum("fatG"),
+        },
+        mealsCount: onDay.length,
+        workoutsDone: doneOn(date),
+        week: {
+          from,
+          to,
+          workoutsDone: logs.filter((l) => l.status === "done").length,
+          workoutsPlanned: logs.filter((l) => l.status === "planned").length,
+          target: data.goals.workoutsPerWeek,
+          days: days.map((d) => ({
+            date: d,
+            kcal: data.meals
+              .filter((m) => m.date === d)
+              .reduce((s, m) => s + m.kcal, 0),
+            workoutsDone: doneOn(d),
+          })),
+        },
+      });
+    },
+  },
+
+  meals: {
+    onDay: (date) =>
+      done(
+        me()
+          .data.meals.filter((m) => m.date === date)
+          .map(strip),
+      ),
+
+    history(req) {
+      const page = paginate(me().data.meals, byDateAdded, req);
+      return done({ ...page, items: page.items.map(strip) });
+    },
+
+    recent(): Promise<RecentFood[]> {
+      const seen = new Set<string>();
+      const out: RecentFood[] = [];
+      for (const m of [...me().data.meals].reverse()) {
+        const key = `${m.name.toLowerCase()}|${m.kcal}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          name: m.name,
+          kcal: m.kcal,
+          proteinG: m.proteinG,
+          carbsG: m.carbsG,
+          fatG: m.fatG,
+          foodId: m.foodId ?? null,
+          servings: m.servings ?? null,
+        });
+        if (out.length === 8) break;
+      }
+      return done(out);
+    },
+
+    add(body: NewMeal): Promise<Meal> {
+      const { data } = me();
+      const problem = mealProblem(body);
+      if (problem) return Promise.reject(problem);
+      const meal = { ...body, id: id(), createdAt: new Date().toISOString() };
+      data.meals.push(meal);
+      save();
+      return done(strip(meal));
+    },
+
+    update(mealId, body): Promise<Meal> {
+      const { data } = me();
+      const meal = data.meals.find((m) => m.id === mealId);
+      if (!meal) return Promise.reject(fail(404, "That meal was not found."));
+      const problem = mealProblem({ ...meal, ...body });
+      if (problem) return Promise.reject(problem);
+      Object.assign(meal, body);
+      save();
+      return done(strip(meal));
+    },
+
+    remove(mealId) {
+      const { data } = me();
+      data.meals = data.meals.filter((m) => m.id !== mealId);
+      save();
+      return done(undefined);
+    },
+  },
+
+  workouts: {
+    list(req) {
+      const page = paginate(me().data.workouts, byAdded, req);
+      return done({ ...page, items: page.items.map(stripWorkout) });
+    },
+
+    get(workoutId) {
+      const found = me().data.workouts.find((w) => w.id === workoutId);
+      return found
+        ? done(stripWorkout(found))
+        : Promise.reject(fail(404, "That workout was not found."));
+    },
+
+    save(body: NewWorkout): Promise<SavedWorkout> {
+      const { data } = me();
+      const workout = {
+        ...body,
         id: id(),
-        email: SAMPLE_EMAIL,
-        name: "Sam",
         createdAt: new Date().toISOString(),
-        salt: id(),
-        pwHash: "",
       };
-      db.users.push(user);
-    }
-    db.data[user.id] = sampleData();
-    return done(startSession(user));
+      data.workouts.push(workout);
+      save();
+      return done(stripWorkout(workout));
+    },
+
+    remove(workoutId) {
+      const { data } = me();
+      data.workouts = data.workouts.filter((w) => w.id !== workoutId);
+      save();
+      return done(undefined);
+    },
   },
 
-  logout() {
-    const db = load();
-    const uid = token ? db.sessions[token] : undefined;
-    if (token) delete db.sessions[token];
-    // The sample is made up and starts fresh each time: leave nothing behind.
-    const sample = db.users.find(
-      (u) => u.id === uid && u.email === SAMPLE_EMAIL,
-    );
-    if (sample) {
-      db.users = db.users.filter((u) => u.id !== sample.id);
-      delete db.data[sample.id];
-      for (const [t, owner] of Object.entries(db.sessions))
-        if (owner === sample.id) delete db.sessions[t];
-    }
-    save();
-    return done(undefined as void);
-  },
+  workoutLogs: {
+    inRange: (from, to) =>
+      done(
+        me()
+          .data.logs.filter((l) => l.date >= from && l.date <= to)
+          .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+          .map(strip),
+      ),
 
-  me: () => done(publicUser(me().user)),
+    history({ status, ...req } = {}) {
+      const logs = me().data.logs.filter((l) => !status || l.status === status);
+      const page = paginate(logs, byDateAdded, req);
+      return done({ ...page, items: page.items.map(strip) });
+    },
 
-  updateMe(body: { name: string }) {
-    const { user } = me();
-    user.name = body.name.trim() || user.name;
-    save();
-    return done(publicUser(user));
-  },
+    add(body: NewWorkoutLog): Promise<WorkoutLog> {
+      const { data } = me();
+      const now = new Date().toISOString();
+      const log = {
+        ...body,
+        id: id(),
+        doneAt: body.status === "done" ? now : null,
+        createdAt: now,
+      };
+      data.logs.push(log);
+      save();
+      return done(strip(log));
+    },
 
-  async deleteAccount(password: string) {
-    const { user } = me();
-    const ok = user.pwHash
-      ? (await hash(password, user.salt)) === user.pwHash
-      : password === "DELETE";
-    if (!ok)
-      throw fail(401, "That password is not right.", {
-        password: "Check your password",
-      });
-    const db = load();
-    db.users = db.users.filter((u) => u.id !== user.id);
-    delete db.data[user.id];
-    for (const [t, uid] of Object.entries(db.sessions))
-      if (uid === user.id) delete db.sessions[t];
-    save();
-  },
+    update(logId, body: WorkoutLogChange): Promise<WorkoutLog> {
+      const { data } = me();
+      const log = data.logs.find((l) => l.id === logId);
+      if (!log) return Promise.reject(fail(404, "That workout was not found."));
+      Object.assign(log, body);
+      if (body.status === "done" && !log.doneAt)
+        log.doneAt = new Date().toISOString();
+      if (body.status === "planned") log.doneAt = null;
+      save();
+      return done(strip(log));
+    },
 
-  goals: () => done({ ...me().data.goals }),
-
-  saveGoals(body: Goals) {
-    const { data } = me();
-    const problem = goalsProblem(body);
-    if (problem) return Promise.reject(problem);
-    data.goals = { ...body, plan: body.plan ?? null };
-    save();
-    return done({ ...data.goals });
-  },
-
-  summary(date: string): Promise<Summary> {
-    const { data } = me();
-    const days = weekDays(date);
-    const from = days[0];
-    const to = days[6];
-    const onDay = data.meals.filter((m) => m.date === date);
-    const sum = (k: "kcal" | "proteinG" | "carbsG" | "fatG") =>
-      Math.round(onDay.reduce((s, m) => s + (m[k] ?? 0), 0) * 10) / 10;
-    const logs = data.logs.filter((l) => l.date >= from && l.date <= to);
-    const doneOn = (d: string) =>
-      logs.filter((l) => l.date === d && l.status === "done").length;
-    return done({
-      date,
-      goals: { ...data.goals },
-      eaten: {
-        kcal: sum("kcal"),
-        proteinG: sum("proteinG"),
-        carbsG: sum("carbsG"),
-        fatG: sum("fatG"),
-      },
-      mealsCount: onDay.length,
-      workoutsDone: doneOn(date),
-      week: {
-        from,
-        to,
-        workoutsDone: logs.filter((l) => l.status === "done").length,
-        workoutsPlanned: logs.filter((l) => l.status === "planned").length,
-        target: data.goals.workoutsPerWeek,
-        days: days.map((d) => ({
-          date: d,
-          kcal: data.meals
-            .filter((m) => m.date === d)
-            .reduce((s, m) => s + m.kcal, 0),
-          workoutsDone: doneOn(d),
-        })),
-      },
-    });
-  },
-
-  meals: (date: string) =>
-    done(
-      me()
-        .data.meals.filter((m) => m.date === date)
-        .map(strip),
-    ),
-
-  recentFoods(): Promise<RecentFood[]> {
-    const seen = new Set<string>();
-    const out: RecentFood[] = [];
-    for (const m of [...me().data.meals].reverse()) {
-      const key = `${m.name.toLowerCase()}|${m.kcal}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        name: m.name,
-        kcal: m.kcal,
-        proteinG: m.proteinG,
-        carbsG: m.carbsG,
-        fatG: m.fatG,
-        foodId: m.foodId ?? null,
-        servings: m.servings ?? null,
-      });
-      if (out.length === 8) break;
-    }
-    return done(out);
-  },
-
-  addMeal(body: NewMeal): Promise<Meal> {
-    const { data } = me();
-    const problem = mealProblem(body);
-    if (problem) return Promise.reject(problem);
-    const meal = { ...body, id: id(), createdAt: new Date().toISOString() };
-    data.meals.push(meal);
-    save();
-    return done(strip(meal));
-  },
-
-  updateMeal(mealId: string, body: Partial<NewMeal>): Promise<Meal> {
-    const { data } = me();
-    const meal = data.meals.find((m) => m.id === mealId);
-    if (!meal) return Promise.reject(fail(404, "That meal was not found."));
-    const problem = mealProblem({ ...meal, ...body });
-    if (problem) return Promise.reject(problem);
-    Object.assign(meal, body);
-    save();
-    return done(strip(meal));
-  },
-
-  deleteMeal(mealId: string) {
-    const { data } = me();
-    data.meals = data.meals.filter((m) => m.id !== mealId);
-    save();
-    return done(undefined as void);
-  },
-
-  workouts: () => done(me().data.workouts.map((w) => ({ ...w }))),
-
-  saveWorkout(body: Omit<SavedWorkout, "id">): Promise<SavedWorkout> {
-    const { data } = me();
-    const workout = { ...body, id: id() };
-    data.workouts.push(workout);
-    save();
-    return done({ ...workout });
-  },
-
-  deleteWorkout(workoutId: string) {
-    const { data } = me();
-    data.workouts = data.workouts.filter((w) => w.id !== workoutId);
-    save();
-    return done(undefined as void);
-  },
-
-  workoutLogs: (from: string, to: string) =>
-    done(
-      me()
-        .data.logs.filter((l) => l.date >= from && l.date <= to)
-        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-        .map(strip),
-    ),
-
-  addWorkoutLog(body: Omit<WorkoutLog, "id" | "doneAt">): Promise<WorkoutLog> {
-    const { data } = me();
-    const now = new Date().toISOString();
-    const log = {
-      ...body,
-      id: id(),
-      doneAt: body.status === "done" ? now : null,
-      createdAt: now,
-    };
-    data.logs.push(log);
-    save();
-    return done(strip(log));
-  },
-
-  updateWorkoutLog(
-    logId: string,
-    body: Partial<Pick<WorkoutLog, "status" | "date" | "minutes" | "title">>,
-  ): Promise<WorkoutLog> {
-    const { data } = me();
-    const log = data.logs.find((l) => l.id === logId);
-    if (!log) return Promise.reject(fail(404, "That workout was not found."));
-    Object.assign(log, body);
-    if (body.status === "done" && !log.doneAt)
-      log.doneAt = new Date().toISOString();
-    if (body.status === "planned") log.doneAt = null;
-    save();
-    return done(strip(log));
-  },
-
-  deleteWorkoutLog(logId: string) {
-    const { data } = me();
-    data.logs = data.logs.filter((l) => l.id !== logId);
-    save();
-    return done(undefined as void);
+    remove(logId) {
+      const { data } = me();
+      data.logs = data.logs.filter((l) => l.id !== logId);
+      save();
+      return done(undefined);
+    },
   },
 };

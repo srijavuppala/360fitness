@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { IDLE_MS, IDLE_NOTICE, PING_MS, idleCheck } from "../src/features/auth/idle";
+import {
+  IDLE_MS,
+  IDLE_NOTICE,
+  PING_MS,
+  idleCheck,
+} from "../src/features/auth/idle";
 
 describe("auto sign-out", () => {
   const start = Date.parse("2026-12-07T12:00:00Z");

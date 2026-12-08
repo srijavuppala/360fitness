@@ -16,7 +16,7 @@ import {
 } from "../logic/foods";
 import { afterText, num } from "../logic/nutrition";
 import { colors as c } from "../../../shared/ui/theme";
-import { Chip, Field, Icon } from "../../../shared/ui/components";
+import { Button, Chip, Field, Icon } from "../../../shared/ui/components";
 
 const portionWords = (n: number) =>
   n === 0.5
@@ -87,6 +87,8 @@ export function FoodPicker({
   category,
   onCategory,
   results,
+  remaining = 0,
+  onShowMore,
   heading,
   picked,
   servings,
@@ -103,6 +105,9 @@ export function FoodPicker({
   category: FoodCategory | null;
   onCategory(c: FoodCategory | null): void;
   results: Food[];
+  /** How many more matches are hidden; shows a "Show more" button. */
+  remaining?: number;
+  onShowMore?(): void;
   heading: string;
   picked: Food | null;
   servings: number;
@@ -206,6 +211,14 @@ export function FoodPicker({
               </View>
             );
           })}
+          {remaining > 0 && onShowMore ? (
+            <Button
+              label={`Show ${remaining} more`}
+              kind="ghost"
+              icon="chevron-down"
+              onPress={onShowMore}
+            />
+          ) : null}
         </View>
       ) : (
         <View style={s.empty}>

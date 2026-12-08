@@ -5,7 +5,12 @@ import { planLine } from "../logic/targets";
 import type { Summary } from "../../../api/types";
 import { colors as c } from "../../../shared/ui/theme";
 import { CalorieRing } from "./CalorieRing";
-import { Card, CardTitle, LinkText, ProgressBar } from "../../../shared/ui/components";
+import {
+  Card,
+  CardTitle,
+  LinkText,
+  ProgressBar,
+} from "../../../shared/ui/components";
 
 /** Daily nutrition: ring, eaten vs goal, and the three macro bars. */
 export function NutritionCard({ summary }: { summary: Summary }) {

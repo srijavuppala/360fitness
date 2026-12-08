@@ -31,7 +31,7 @@ export function MealRow({
   const remove = async () => {
     setBusy(true);
     try {
-      await api.deleteMeal(meal.id);
+      await api.meals.remove(meal.id);
       onRemoved();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't remove it.");
