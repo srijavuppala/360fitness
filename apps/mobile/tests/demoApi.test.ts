@@ -341,3 +341,53 @@ test("demo mode pages history the same way the server does", async () => {
 
   await demoApi.account.remove("made-up-pass");
 });
+
+test("demo mode keeps health answers like the server: checked, private and deleted with the account", async () => {
+  const { token } = await demoApi.auth.register({
+    name: "Hana",
+    email: "hana@example.com",
+    password: "made-up-pass",
+  });
+  setDemoToken(token);
+  assert.equal(await demoApi.health.get(), null);
+
+  const first = await demoApi.health.save({
+    conditions: ["Kidney-related condition"],
+    conditionOther: null,
+  });
+  assert.deepEqual(first.conditions, ["Kidney-related condition"]);
+  const second = await demoApi.health.save({
+    conditions: ["Other health condition"],
+    conditionOther: " Gout ",
+  });
+  assert.equal(second.conditionOther, "Gout");
+  assert.equal(second.consentGivenAt, first.consentGivenAt);
+
+  await assert.rejects(
+    demoApi.health.save({
+      conditions: ["None of the above", "Kidney-related condition"],
+      conditionOther: null,
+    }),
+    (e: { fields?: Record<string, string> }) => Boolean(e.fields?.conditions),
+  );
+  assert.equal((await demoApi.health.get())?.conditionOther, "Gout");
+
+  // Another account can't see them.
+  const other = await demoApi.auth.register({
+    name: "Ivo",
+    email: "ivo@example.com",
+    password: "made-up-pass",
+  });
+  setDemoToken(other.token);
+  assert.equal(await demoApi.health.get(), null);
+
+  setDemoToken(token);
+  await demoApi.health.remove();
+  assert.equal(await demoApi.health.get(), null);
+  await demoApi.health.save({
+    conditions: ["Heart-related condition"],
+    conditionOther: null,
+  });
+  await demoApi.account.remove("made-up-pass");
+  assert.ok(!(store.get("fitness360.demo.v1") ?? "").includes("Heart-related"));
+});

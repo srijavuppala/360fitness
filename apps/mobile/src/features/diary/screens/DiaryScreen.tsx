@@ -26,12 +26,13 @@ import { colors as c } from "../../../shared/ui/theme";
 export default function DiaryScreen() {
   const [day, setDay] = useState(today());
   const { data, error, reload } = useLoader(async () => {
-    const [summary, meals, sessions] = await Promise.all([
+    const [summary, meals, sessions, health] = await Promise.all([
       api.summary.forDay(day),
       api.meals.onDay(day),
       api.workoutLogs.inRange(day, day),
+      api.health.get(),
     ]);
-    return { summary, meals, sessions };
+    return { summary, meals, sessions, health };
   }, day);
 
   return (
@@ -46,7 +47,7 @@ export default function DiaryScreen() {
         )
       ) : (
         <>
-          <NutritionCard summary={data.summary} />
+          <NutritionCard summary={data.summary} health={data.health} />
           <Card>
             <CardTitle>Meals</CardTitle>
             {data.meals.length === 0 ? (

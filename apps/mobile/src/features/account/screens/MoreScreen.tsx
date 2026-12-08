@@ -18,12 +18,14 @@ import { api, DEMO_MODE } from "../../../api/client";
 import { ApiError } from "../../../api/http";
 import { useSession } from "../../auth/session";
 import { num } from "../../nutrition/logic/nutrition";
+import { conditionsLine } from "../../health/logic/health";
 import { useLoader } from "../../../shared/hooks/useLoader";
 import { colors as c } from "../../../shared/ui/theme";
 
 export default function MoreScreen() {
   const { user, setUser, signOut } = useSession();
   const goals = useLoader(() => api.goals.get());
+  const health = useLoader(() => api.health.get());
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -118,11 +120,35 @@ export default function MoreScreen() {
       </Card>
 
       <Card>
+        <CardTitle
+          right={
+            <LinkText
+              label={health.data ? "Edit" : "Add"}
+              onPress={() => router.push("/health")}
+            />
+          }
+        >
+          Health conditions
+        </CardTitle>
+        {health.error ? (
+          <Notice onRetry={health.reload}>{health.error}</Notice>
+        ) : null}
+        {health.data !== undefined ? (
+          <>
+            <Text style={s.value}>{conditionsLine(health.data)}</Text>
+            <Text style={s.muted}>
+              Optional. Helps us show when a general goal may not suit you.
+            </Text>
+          </>
+        ) : null}
+      </Card>
+
+      <Card>
         <CardTitle>About your data</CardTitle>
         <Body muted>
           {DEMO_MODE
-            ? "This is a demo. Your account, goals, meals and workouts stay in this browser on this device and are not sent anywhere. Clearing the browser's data removes them. Use made-up data only: the demo is not set up for medical records (HIPAA)."
-            : "Your account, goals, meals and workouts are saved on your 360 Fitness server so you can see them on any phone you sign in on. Nothing is shared with anyone else. This early version is for testing and is not yet set up for medical records (HIPAA)."}
+            ? "This is a demo. Your account, goals, health conditions, meals and workouts stay in this browser on this device and are not sent anywhere. Clearing the browser's data removes them. Use made-up data only: the demo is not set up for medical records (HIPAA)."
+            : "Your account, goals, health conditions, meals and workouts are saved on your 360 Fitness server so you can see them on any phone you sign in on. Nothing is shared with anyone else. This early version is for testing and is not yet set up for medical records (HIPAA)."}
         </Body>
       </Card>
 

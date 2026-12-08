@@ -387,6 +387,127 @@ describe("workouts", () => {
   });
 });
 
+describe("health conditions", () => {
+  it("saves, reads and removes the person's own answers", async () => {
+    const token = await signUp("health@example.com");
+    assert.equal((await call("GET", "/me/health", { token })).body, null);
+
+    const first = await call("PUT", "/me/health", {
+      token,
+      body: { conditions: ["Kidney-related condition"] },
+    });
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body.conditions, ["Kidney-related condition"]);
+    assert.equal(first.body.conditionOther, null);
+    assert.ok(first.body.consentGivenAt);
+
+    const second = await call("PUT", "/me/health", {
+      token,
+      body: {
+        conditions: ["Diabetes (Type 1 / Type 2)", "Other health condition"],
+        conditionOther: "  Gout  ",
+      },
+    });
+    assert.deepEqual(second.body.conditions, [
+      "Diabetes (Type 1 / Type 2)",
+      "Other health condition",
+    ]);
+    assert.equal(second.body.conditionOther, "Gout");
+    // Consent is recorded once, on the first save.
+    assert.equal(second.body.consentGivenAt, first.body.consentGivenAt);
+
+    const read = await call("GET", "/me/health", { token });
+    assert.deepEqual(read.body, second.body);
+
+    // Removing health answers leaves goals alone.
+    await call("PUT", "/goals", {
+      token,
+      body: {
+        kcal: 1900,
+        proteinG: 90,
+        carbsG: 240,
+        fatG: 60,
+        workoutsPerWeek: 3,
+      },
+    });
+    assert.equal((await call("DELETE", "/me/health", { token })).status, 204);
+    assert.equal((await call("GET", "/me/health", { token })).body, null);
+    assert.equal((await call("GET", "/goals", { token })).body.kcal, 1900);
+  });
+
+  it("refuses mixed or unknown answers without repeating them", async () => {
+    const token = await signUp("health-bad@example.com");
+    const put = (body: unknown) => call("PUT", "/me/health", { token, body });
+
+    const mixed = await put({
+      conditions: ["None of the above", "Kidney-related condition"],
+    });
+    assert.equal(mixed.status, 400);
+    assert.ok(mixed.body.fields.conditions);
+
+    const hidden = await put({
+      conditions: ["Prefer not to disclose", "None of the above"],
+    });
+    assert.equal(hidden.status, 400);
+
+    const strayNote = await put({
+      conditions: ["Kidney-related condition"],
+      conditionOther: "Gout",
+    });
+    assert.equal(strayNote.status, 400);
+    assert.ok(strayNote.body.fields.conditionOther);
+
+    const longNote = await put({
+      conditions: ["Other health condition"],
+      conditionOther: "x".repeat(101),
+    });
+    assert.equal(longNote.status, 400);
+
+    assert.equal((await put({ conditions: [] })).status, 400);
+    assert.equal(
+      (
+        await put({
+          conditions: ["Kidney-related condition", "Kidney-related condition"],
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (await put({ conditions: ["None of the above"], extra: 1 })).status,
+      400,
+    );
+
+    const unknown = await put({ conditions: ["Secret rare syndrome"] });
+    assert.equal(unknown.status, 400);
+    assert.ok(!JSON.stringify(unknown.body).includes("Secret rare syndrome"));
+
+    assert.equal((await call("GET", "/me/health", { token })).body, null);
+    assert.equal(
+      (
+        await call("PUT", "/me/health", {
+          body: { conditions: ["None of the above"] },
+        })
+      ).status,
+      401,
+    );
+  });
+
+  it("keeps answers private to their owner", async () => {
+    const cleo = await signUp("cleo@example.com");
+    const dev = await signUp("dev@example.com");
+    await call("PUT", "/me/health", {
+      token: cleo,
+      body: { conditions: ["Heart-related condition"] },
+    });
+    assert.equal((await call("GET", "/me/health", { token: dev })).body, null);
+    await call("DELETE", "/me/health", { token: dev });
+    assert.deepEqual(
+      (await call("GET", "/me/health", { token: cleo })).body.conditions,
+      ["Heart-related condition"],
+    );
+  });
+});
+
 describe("privacy between accounts", () => {
   it("never shows or changes another person's data", async () => {
     const ana = await signUp("ana@example.com", "Ana");
@@ -434,6 +555,10 @@ describe("privacy between accounts", () => {
         kcal: 600,
       },
     });
+    await call("PUT", "/me/health", {
+      token,
+      body: { conditions: ["Liver-related condition"] },
+    });
     const wrong = await call("DELETE", "/me", {
       token,
       body: { password: "nope nope" },
@@ -457,6 +582,12 @@ describe("privacy between accounts", () => {
       )
       .get() as { n: number };
     assert.equal(orphans.n, 0);
+    const health = db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM health_profiles WHERE user_id NOT IN (SELECT id FROM users)",
+      )
+      .get() as { n: number };
+    assert.equal(health.n, 0);
   });
 });
 

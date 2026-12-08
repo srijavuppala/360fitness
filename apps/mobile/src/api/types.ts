@@ -124,3 +124,28 @@ export type Summary = {
     days: { date: string; kcal: number; workoutsDone: number }[];
   };
 };
+
+/** Health conditions a person may share (the same list the server accepts). */
+export type Condition =
+  | "Kidney-related condition"
+  | "Diabetes (Type 1 / Type 2)"
+  | "High blood pressure (Hypertension)"
+  | "Liver-related condition"
+  | "Thyroid-related condition"
+  | "Heart-related condition"
+  | "Other health condition"
+  | "None of the above"
+  | "Prefer not to disclose";
+
+/** What a person chose to tell us about their health. */
+export type HealthAnswers = {
+  conditions: Condition[];
+  /** A short note, only with "Other health condition". */
+  conditionOther: string | null;
+};
+
+export type HealthProfile = HealthAnswers & {
+  /** When the person first agreed to share these answers. */
+  consentGivenAt: string;
+  updatedAt: string;
+};

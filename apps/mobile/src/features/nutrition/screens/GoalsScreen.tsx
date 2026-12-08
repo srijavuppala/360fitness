@@ -7,6 +7,7 @@ import {
   Button,
   Chip,
   Field,
+  LinkText,
   Loading,
   Notice,
   Sheet,
@@ -26,12 +27,14 @@ import {
   limits,
   paces,
   paceText,
-  planTargets,
   startingPlan,
   targetFor,
   type GoalPlan,
 } from "../logic/targets";
-import type { Goals } from "../../../api/types";
+import type { Goals, HealthProfile } from "../../../api/types";
+import { conditionsLine } from "../../health/logic/health";
+import { FLAG_NOTE, noticeText } from "../../health/logic/healthCopy";
+import { healthGoal } from "../../health/logic/healthGoal";
 import { useLoader } from "../../../shared/hooks/useLoader";
 import { colors as c, radius } from "../../../shared/ui/theme";
 
@@ -50,8 +53,14 @@ const fields: {
 const paceNames = ["Gentle", "Steady", "Faster"];
 
 export default function GoalsScreen() {
-  const { data, error, reload } = useLoader(() => api.goals.get());
-  if (data) return <GoalsForm initial={data} />;
+  const { data, error, reload } = useLoader(async () => {
+    const [goals, health] = await Promise.all([
+      api.goals.get(),
+      api.health.get(),
+    ]);
+    return { goals, health };
+  });
+  if (data) return <GoalsForm initial={data.goals} health={data.health} />;
   return (
     <Sheet
       title="Your goal"
@@ -62,7 +71,14 @@ export default function GoalsScreen() {
   );
 }
 
-function GoalsForm({ initial }: { initial: Goals }) {
+function GoalsForm({
+  initial,
+  health,
+}: {
+  initial: Goals;
+  /** Updates when the person comes back from Health conditions. */
+  health: HealthProfile | null;
+}) {
   const [mode, setMode] = useState<Mode>(
     initial.plan || !initial.note ? "plan" : "doctor",
   );
@@ -76,7 +92,11 @@ function GoalsForm({ initial }: { initial: Goals }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const outcome = useMemo(() => planTargets(plan), [plan]);
+  const goal = useMemo(() => healthGoal(plan, health), [plan, health]);
+  const { outcome } = goal;
+  const mark = (key: "protein" | "carbs" | "fat") =>
+    goal.flagged.includes(key) ? "*" : "";
+  const notices = goal.notices.filter((n) => n !== "unknown");
   const us = plan.units === "us";
   const height = cmToFtIn(plan.heightCm);
   const update = (patch: Partial<GoalPlan>) => {
@@ -300,6 +320,20 @@ function GoalsForm({ initial }: { initial: Goals }) {
               <Text style={s.hint}>A slower pace is easier to keep up.</Text>
             </>
           ) : null}
+          <View style={s.healthRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={s.label}>Health conditions</Text>
+              <Text style={s.healthValue}>{conditionsLine(health)}</Text>
+            </View>
+            <LinkText
+              label={health ? "Edit" : "Add"}
+              onPress={() => router.push("/health")}
+            />
+          </View>
+          {goal.assessment === "NOT_ASSESSED" ||
+          goal.assessment === "UNDETERMINED" ? (
+            <Text style={s.hint}>{noticeText.unknown}</Text>
+          ) : null}
           <Text style={s.label}>How active is a usual day?</Text>
           <View style={s.wrap}>
             {activityOptions.map((a) => (
@@ -335,12 +369,21 @@ function GoalsForm({ initial }: { initial: Goals }) {
                 .
               </Text>
               <Text style={s.macros}>
-                Protein {outcome.targets.proteinG} g · Carbs{" "}
-                {outcome.targets.carbsG} g · Fat {outcome.targets.fatG} g
+                Protein{mark("protein")} {outcome.targets.proteinG} g · Carbs
+                {mark("carbs")} {outcome.targets.carbsG} g · Fat{mark("fat")}{" "}
+                {outcome.targets.fatG} g
               </Text>
               {outcome.targets.notes.map((n) => (
                 <Text key={n} style={s.note}>
                   {n}
+                </Text>
+              ))}
+              {goal.flagged.length ? (
+                <Text style={s.hint}>{FLAG_NOTE}</Text>
+              ) : null}
+              {notices.map((n) => (
+                <Text key={n} style={s.hint}>
+                  {noticeText[n]}
                 </Text>
               ))}
               <Text style={s.hint}>
@@ -429,5 +472,7 @@ const s = StyleSheet.create({
   unit: { fontSize: 15, fontWeight: "600", color: c.muted },
   resultLine: { fontSize: 15, fontWeight: "600", color: c.text },
   macros: { fontSize: 14, color: c.text },
+  healthRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  healthValue: { fontSize: 15, fontWeight: "600", color: c.text },
   note: { fontSize: 13, color: c.danger, lineHeight: 18 },
 });

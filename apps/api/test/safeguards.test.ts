@@ -142,8 +142,18 @@ describe("encryption at rest", () => {
       },
     });
 
+    await call("PUT", "/me/health", {
+      token,
+      body: {
+        conditions: ["Kidney-related condition", "Other health condition"],
+        conditionOther: "Gout",
+      },
+    });
+
     const stored = everyStoredText();
     for (const secret of [
+      "Kidney",
+      "Gout",
       "priya.patient@example.com",
       "Priya",
       "Okafor",
@@ -172,6 +182,8 @@ describe("encryption at rest", () => {
     assert.equal(workouts.body.items[0].exercises[0].name, "Wall sit");
     const summary = await call("GET", "/summary?date=2026-12-07", { token });
     assert.equal(summary.body.eaten.kcal, 520);
+    const health = await call("GET", "/me/health", { token });
+    assert.equal(health.body.conditionOther, "Gout");
 
     // Sign-in still finds the account by email, in any letter case.
     assert.equal((await signIn("PRIYA.patient@example.com")).status, 200);
@@ -305,6 +317,17 @@ describe("roles and care team", () => {
     });
     assert.equal(shared.status, 201);
     assert.equal(shared.body[0].name, "Dr Ng");
+
+    // Health answers stay with the patient, even after sharing.
+    await call("PUT", "/me/health", {
+      token: patient.token,
+      body: { conditions: ["Kidney-related condition"] },
+    });
+    assert.equal(
+      (await call("GET", `/patients/${patient.id}/health`, { token: dr.token }))
+        .status,
+      404,
+    );
 
     const list = await call("GET", "/patients", { token: dr.token });
     assert.deepEqual(
@@ -461,6 +484,10 @@ describe("your data", () => {
         kcal: 300,
       },
     });
+    await call("PUT", "/me/health", {
+      token,
+      body: { conditions: ["Thyroid-related condition"] },
+    });
     const res = await call("GET", "/me/export", { token });
     assert.equal(res.status, 200);
     assert.match(
@@ -470,6 +497,7 @@ describe("your data", () => {
     assert.equal(res.body.account.name, "Esi");
     assert.equal(res.body.meals[0].name, "Oats");
     assert.ok(Array.isArray(res.body.careTeam));
+    assert.deepEqual(res.body.health.conditions, ["Thyroid-related condition"]);
   });
 });
 

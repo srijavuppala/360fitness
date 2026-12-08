@@ -24,6 +24,7 @@ features/
   today/             Today tab and its cards
   diary/             Diary tab, History (paged)
   nutrition/         Meals tab, Add food, Goals, food search and targets
+  health/            health conditions: the form, the rules, goal flags
   workouts/          Train tab, workout detail, guided session, builders
 shared/
   ui/                components (Button, Card, Field…), theme, DateSwitcher
@@ -47,11 +48,12 @@ that feature's screens), and `logic/` (pure functions, no React, unit tested).
    food search, guided steps, date handling) lives in `logic/` or
    `shared/lib/` and has tests in `apps/mobile/tests`.
 4. **Dependencies point one way:** `features/` may use `shared/` and `api/`,
-   and features may use each other's components (Diary shows `MealRow` from
-   nutrition). `shared/` and `api/` never import from `features/`, so the
-   data shapes live in `api/types.ts`. The one exception is
-   `api/demoApi.ts`, which stands in for the server and so reuses the same
-   goal and Google sign-in logic the server would run.
+   and features may use each other's components and logic (Diary shows
+   `MealRow` from nutrition; Goals uses the health rules). `shared/` and
+   `api/` never import from `features/`, so the data shapes live in
+   `api/types.ts`. The one exception is `api/demoApi.ts`, which stands in
+   for the server and so reuses the same goal, health-answer and Google
+   sign-in checks the server would run.
 5. **Names:** screens end in `Screen`, hooks start with `use`, files are
    named after their main export, folders are lower case.
 
@@ -70,8 +72,8 @@ that feature's screens), and `logic/` (pure functions, no React, unit tested).
 server.ts          starts the server
 app.ts             middleware, mounts every router, error handling
 context.ts         shared wiring: db, auth middleware, audit, encryption
-routes/            one router per area: auth, account, goals, meals,
-                   workouts, workoutLogs, clinician, admin
+routes/            one router per area: auth, account, goals, health,
+                   meals, workouts, workoutLogs, clinician, admin
 queries.ts         reads shared by several routes (goals, summary)
 mappers.ts         database rows to JSON, decrypting health fields
 validation.ts      zod schemas for every body and query
@@ -79,6 +81,24 @@ pagination.ts      cursor paging helpers
 security/          sign-in, encryption, roles, audit log, lockout
 db.ts              SQLite schema and migrations
 ```
+
+## Health conditions
+
+A person can share health conditions (More → Health conditions, or from
+Your goal). The list and rules come from the main branch:
+
+- Answers are optional. "None of the above" and "Prefer not to disclose"
+  can't be picked with anything else; a short note goes only with "Other".
+- On the server they're sealed like other health data, readable only by
+  their owner (no clinician or admin route), in the data export, and
+  deleted with the account. In the demo they stay in the browser.
+- `features/health/logic` maps each condition to the nutrients it may
+  affect. Kidney marks protein as one for the care team: it is shown with a
+  "*" and the goal keeps weight steady. Diabetes marks carbs "*". The
+  others add a notice only. Rules are combined by taking the stricter one,
+  never by averaging, and they hold no numbers.
+- A goal typed from a doctor's numbers is never changed or flagged. A goal
+  worked out from a plan is worked out again when the answers change.
 
 ## Pagination
 

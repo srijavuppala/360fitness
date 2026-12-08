@@ -5,6 +5,8 @@
 import type { Page, PageRequest } from "./pagination";
 import type {
   Goals,
+  HealthAnswers,
+  HealthProfile,
   Meal,
   NewMeal,
   RecentFood,
@@ -43,6 +45,13 @@ export type Api = {
   goals: {
     get(): Promise<Goals>;
     save(body: Goals): Promise<Goals>;
+  };
+  health: {
+    /** The health conditions this person shared, or null if none yet. */
+    get(): Promise<HealthProfile | null>;
+    save(body: HealthAnswers): Promise<HealthProfile>;
+    /** Removes every health answer. Goals, meals and workouts stay. */
+    remove(): Promise<void>;
   };
   summary: {
     /** The day's totals and its week, for Today and Diary. */

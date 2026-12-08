@@ -4,6 +4,7 @@ import type { Client } from "./http";
 import { pageQuery, type Page } from "./pagination";
 import type {
   Goals,
+  HealthProfile,
   Meal,
   RecentFood,
   SavedWorkout,
@@ -29,6 +30,11 @@ export function createServerApi(request: Client): Api {
     goals: {
       get: () => request<Goals>("GET", "/goals"),
       save: (body) => request<Goals>("PUT", "/goals", body),
+    },
+    health: {
+      get: () => request<HealthProfile | null>("GET", "/me/health"),
+      save: (body) => request<HealthProfile>("PUT", "/me/health", body),
+      remove: () => request<void>("DELETE", "/me/health"),
     },
     summary: {
       forDay: (date) => request<Summary>("GET", `/summary?date=${id(date)}`),

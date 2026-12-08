@@ -21,12 +21,13 @@ export default function TodayScreen() {
   const { user } = useSession();
   const [day, setDay] = useState(today());
   const { data, error, reload } = useLoader(async () => {
-    const [summary, meals, sessions] = await Promise.all([
+    const [summary, meals, sessions, health] = await Promise.all([
       api.summary.forDay(day),
       api.meals.onDay(day),
       api.workoutLogs.inRange(day, day),
+      api.health.get(),
     ]);
-    return { summary, meals, sessions };
+    return { summary, meals, sessions, health };
   }, day);
   const isToday = day === today();
   const first = user?.name.split(" ")[0] ?? "there";
@@ -44,7 +45,7 @@ export default function TodayScreen() {
         )
       ) : (
         <>
-          <NutritionCard summary={data.summary} />
+          <NutritionCard summary={data.summary} health={data.health} />
           <MoveCard
             summary={data.summary}
             sessions={data.sessions}
