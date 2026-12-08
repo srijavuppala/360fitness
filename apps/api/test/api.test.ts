@@ -341,7 +341,7 @@ describe("workouts", () => {
     });
     assert.equal(created.status, 201);
     assert.equal(created.body.exercises.length, 2);
-    assert.equal((await call("GET", "/workouts", { token })).body.length, 1);
+    assert.equal((await call("GET", "/workouts", { token })).body.items.length, 1);
 
     const planned = await call("POST", "/workout-logs", {
       token,

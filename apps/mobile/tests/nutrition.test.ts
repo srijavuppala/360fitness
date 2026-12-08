@@ -8,7 +8,7 @@ import {
   parseWhole,
   progress,
   remaining,
-} from "../src/lib/nutrition";
+} from "../src/features/nutrition/logic/nutrition";
 
 describe("nutrition helpers", () => {
   it("picks the meal slot from the time of day", () => {

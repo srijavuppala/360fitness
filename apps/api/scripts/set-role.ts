@@ -7,11 +7,11 @@
  * admin (reads the audit log, no health data).
  */
 import { openDb } from "../src/db.ts";
-import { loadDataKey } from "../src/keys.ts";
-import { protectDb } from "../src/protect.ts";
-import { fieldCipher } from "../src/crypto.ts";
-import { setRole } from "../src/roles.ts";
-import type { Role } from "../src/auth.ts";
+import { loadDataKey } from "../src/security/keys.ts";
+import { protectDb } from "../src/security/protect.ts";
+import { fieldCipher } from "../src/security/crypto.ts";
+import { setRole } from "../src/security/roles.ts";
+import type { Role } from "../src/security/auth.ts";
 
 const [email, role] = process.argv.slice(2);
 if (!email || !role) {

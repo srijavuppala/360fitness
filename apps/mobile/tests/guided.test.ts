@@ -10,8 +10,8 @@ import {
   estimateMinutes,
   nextWork,
   stepSeconds,
-} from "../src/lib/guided";
-import { templates, totalSets } from "../src/lib/workouts";
+} from "../src/features/workouts/logic/guided";
+import { templates, totalSets } from "../src/features/workouts/logic/workouts";
 
 describe("guided session", () => {
   const steps = buildSteps([

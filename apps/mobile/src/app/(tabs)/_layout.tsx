@@ -2,9 +2,9 @@ import { Redirect } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Icon, type IconName } from "../../components/ui";
-import { useSession } from "../../lib/session";
-import { colors as c, shadow } from "../../theme";
+import { Icon, type IconName } from "../../shared/ui/components";
+import { useSession } from "../../features/auth/session";
+import { colors as c, shadow } from "../../shared/ui/theme";
 
 const tabs: { name: string; title: string; icon: IconName; on: IconName }[] = [
   { name: "today", title: "Today", icon: "home-outline", on: "home" },

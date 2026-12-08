@@ -14,7 +14,7 @@ import {
   startingPlan,
   targetFor,
   type GoalPlan,
-} from "../src/lib/targets";
+} from "../src/features/nutrition/logic/targets";
 
 const NOW = new Date(2026, 11, 7, 12);
 const base: GoalPlan = {
