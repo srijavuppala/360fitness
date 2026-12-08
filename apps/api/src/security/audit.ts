@@ -1,4 +1,4 @@
-import type { DB } from "./db.ts";
+import type { DB } from "../db.ts";
 
 export type AuditEntry = {
   /** Who did it (null when nobody was signed in, such as a failed sign-in). */

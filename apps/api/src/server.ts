@@ -1,6 +1,6 @@
 import { createApp } from "./app.ts";
 import { openDb } from "./db.ts";
-import { loadDataKey } from "./keys.ts";
+import { loadDataKey } from "./security/keys.ts";
 
 const production = process.env.NODE_ENV === "production";
 const port = Number(process.env.PORT ?? 4000);

@@ -1,6 +1,6 @@
 import type { FieldCipher } from "./crypto.ts";
 import { isSealed } from "./crypto.ts";
-import type { DB } from "./db.ts";
+import type { DB } from "../db.ts";
 
 const KEY_CHECK = "360 Fitness key check";
 

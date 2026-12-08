@@ -1,6 +1,6 @@
 import type { Role } from "./auth.ts";
 import { fieldCipher } from "./crypto.ts";
-import type { DB } from "./db.ts";
+import type { DB } from "../db.ts";
 
 export const ROLES: Role[] = ["patient", "clinician", "admin"];
 

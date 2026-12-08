@@ -111,4 +111,23 @@ export const auditQuery = z.object({
 });
 
 export const dateQuery = z.object({ date: day });
-export const rangeQuery = z.object({ from: day, to: day });
+/** Longest span a from/to list may cover; longer views page through history. */
+export const MAX_RANGE_DAYS = 92;
+const daysBetween = (from: string, to: string) =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+  86_400_000;
+export const rangeQuery = z
+  .object({ from: day, to: day })
+  .refine((r) => r.to >= r.from, {
+    message: "End on or after the start",
+    path: ["to"],
+  })
+  .refine((r) => daysBetween(r.from, r.to) < MAX_RANGE_DAYS, {
+    message: `Ask for ${MAX_RANGE_DAYS} days or fewer`,
+    path: ["to"],
+  });
+
+/** Optional filter for the workout history list. */
+export const logStatusQuery = z.object({
+  status: z.enum(["planned", "done"]).optional(),
+});

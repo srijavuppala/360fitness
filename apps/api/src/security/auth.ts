@@ -5,7 +5,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import type { DB } from "./db.ts";
+import type { DB } from "../db.ts";
 
 /** scrypt with a random salt; stored as "scrypt$salt$hash" (base64). */
 export function hashPassword(password: string): string {

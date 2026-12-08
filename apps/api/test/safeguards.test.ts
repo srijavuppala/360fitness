@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { createApp } from "../src/app.ts";
 import { openDb } from "../src/db.ts";
-import { loadDataKey } from "../src/keys.ts";
-import { setRole } from "../src/roles.ts";
+import { loadDataKey } from "../src/security/keys.ts";
+import { setRole } from "../src/security/roles.ts";
 
 // A clock the tests can move forward, for auto sign-out and lockout.
 let clock = Date.parse("2026-12-07T12:00:00Z");
@@ -169,7 +169,7 @@ describe("encryption at rest", () => {
     const recent = await call("GET", "/meals/recent", { token });
     assert.equal(recent.body[0].name, "Paneer tikka wrap");
     const workouts = await call("GET", "/workouts", { token });
-    assert.equal(workouts.body[0].exercises[0].name, "Wall sit");
+    assert.equal(workouts.body.items[0].exercises[0].name, "Wall sit");
     const summary = await call("GET", "/summary?date=2026-12-07", { token });
     assert.equal(summary.body.eaten.kcal, 520);
 
@@ -308,7 +308,7 @@ describe("roles and care team", () => {
 
     const list = await call("GET", "/patients", { token: dr.token });
     assert.deepEqual(
-      list.body.map((p: { name: string }) => p.name),
+      list.body.items.map((p: { name: string }) => p.name),
       ["Pat"],
     );
     const summary = await call(
@@ -336,7 +336,7 @@ describe("roles and care team", () => {
 
     // The patient sees who looked.
     const log = await call("GET", "/me/audit", { token: patient.token });
-    const read = log.body.find(
+    const read = log.body.items.find(
       (e: { action: string; status: number }) =>
         e.action === "GET /patients/:id/summary" && e.status === 200,
     );
@@ -373,7 +373,7 @@ describe("roles and care team", () => {
     });
     assert.equal(entries.status, 200);
     assert.ok(
-      entries.body.some(
+      entries.body.items.some(
         (e: { action: string }) => e.action === "account created",
       ),
     );
@@ -405,15 +405,15 @@ describe("audit log", () => {
     await signIn("trail@example.com", "wrong guess");
 
     const log = await call("GET", "/me/audit", { token });
-    const actions = log.body.map((e: { action: string }) => e.action);
+    const actions = log.body.items.map((e: { action: string }) => e.action);
     assert.ok(actions.includes("POST /meals"));
     assert.ok(actions.includes("DELETE /meals/:id"));
     assert.ok(actions.includes("sign-in"));
-    const deleted = log.body.find(
+    const deleted = log.body.items.find(
       (e: { action: string }) => e.action === "DELETE /meals/:id",
     );
     assert.equal(deleted.target, meal.body.id);
-    const failed = log.body.find(
+    const failed = log.body.items.find(
       (e: { action: string; status: number }) =>
         e.action === "sign-in" && e.status === 401,
     );
