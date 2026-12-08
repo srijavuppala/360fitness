@@ -19,8 +19,13 @@ import {
   planTargets,
   type GoalPlan,
 } from "../features/nutrition/logic/targets";
+import {
+  checkHealthAnswers,
+  HealthInputError,
+} from "../features/health/logic/health";
 import type {
   Goals,
+  HealthProfile,
   Meal,
   NewMeal,
   RecentFood,
@@ -35,6 +40,8 @@ const KEY = "fitness360.demo.v1";
 type StoredUser = User & { salt: string; pwHash: string; googleSub?: string };
 type Owned = {
   goals: Goals;
+  /** Absent in demos saved before health conditions existed. */
+  health?: HealthProfile | null;
   meals: (Meal & { createdAt: string })[];
   workouts: (SavedWorkout & { createdAt?: string })[];
   logs: (WorkoutLog & { createdAt: string })[];
@@ -455,6 +462,45 @@ export const demoApi: Api = {
       data.goals = { ...body, plan: body.plan ?? null };
       save();
       return done({ ...data.goals });
+    },
+  },
+
+  health: {
+    get: () => {
+      const h = me().data.health;
+      return done(h ? { ...h, conditions: [...h.conditions] } : null);
+    },
+
+    save(body) {
+      const { data } = me();
+      let answers;
+      try {
+        answers = checkHealthAnswers(body);
+      } catch (e) {
+        if (e instanceof HealthInputError)
+          return Promise.reject(
+            fail(400, "Please check the highlighted fields.", {
+              [e.field]: e.message,
+            }),
+          );
+        throw e;
+      }
+      const now = new Date().toISOString();
+      data.health = {
+        ...answers,
+        // The first save records consent; later saves keep that date.
+        consentGivenAt: data.health?.consentGivenAt ?? now,
+        updatedAt: now,
+      };
+      save();
+      return done({ ...data.health, conditions: [...data.health.conditions] });
+    },
+
+    remove() {
+      const { data } = me();
+      data.health = null;
+      save();
+      return done(undefined);
     },
   },
 

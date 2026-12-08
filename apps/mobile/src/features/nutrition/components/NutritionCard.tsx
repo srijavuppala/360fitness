@@ -1,8 +1,9 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { num, progress } from "../logic/nutrition";
-import { planLine } from "../logic/targets";
-import type { Summary } from "../../../api/types";
+import type { HealthAnswers, Summary } from "../../../api/types";
+import { FLAG_NOTE } from "../../health/logic/healthCopy";
+import { flaggedFor, goalLine } from "../../health/logic/healthGoal";
 import { colors as c } from "../../../shared/ui/theme";
 import { CalorieRing } from "./CalorieRing";
 import {
@@ -12,20 +13,43 @@ import {
   ProgressBar,
 } from "../../../shared/ui/components";
 
-/** Daily nutrition: ring, eaten vs goal, and the three macro bars. */
-export function NutritionCard({ summary }: { summary: Summary }) {
+/**
+ * Daily nutrition: ring, eaten vs goal, and the three macro bars. A macro
+ * that may need a personal target for the person's health is marked "*".
+ */
+export function NutritionCard({
+  summary,
+  health = null,
+}: {
+  summary: Summary;
+  health?: HealthAnswers | null;
+}) {
   const { eaten, goals } = summary;
-  const goalText = planLine(goals.plan);
+  const goalText = goalLine(goals, health);
+  const flagged = flaggedFor(goals, health);
   const macros = [
     {
+      key: "protein",
       label: "Protein",
       value: eaten.proteinG,
       goal: goals.proteinG,
       color: c.protein,
     },
-    { label: "Carbs", value: eaten.carbsG, goal: goals.carbsG, color: c.carbs },
-    { label: "Fat", value: eaten.fatG, goal: goals.fatG, color: c.fat },
-  ];
+    {
+      key: "carbs",
+      label: "Carbs",
+      value: eaten.carbsG,
+      goal: goals.carbsG,
+      color: c.carbs,
+    },
+    {
+      key: "fat",
+      label: "Fat",
+      value: eaten.fatG,
+      goal: goals.fatG,
+      color: c.fat,
+    },
+  ] as const;
   return (
     <Card>
       <CardTitle
@@ -60,9 +84,12 @@ export function NutritionCard({ summary }: { summary: Summary }) {
       </View>
       <View style={{ gap: 10 }}>
         {macros.map((m) => (
-          <View key={m.label} style={{ gap: 5 }}>
+          <View key={m.key} style={{ gap: 5 }}>
             <View style={s.macroRow}>
-              <Text style={s.macroLabel}>{m.label}</Text>
+              <Text style={s.macroLabel}>
+                {m.label}
+                {flagged.includes(m.key) ? "*" : ""}
+              </Text>
               <Text style={s.macroValue}>
                 {Math.round(m.value)} / {m.goal} g
               </Text>
@@ -71,6 +98,7 @@ export function NutritionCard({ summary }: { summary: Summary }) {
           </View>
         ))}
       </View>
+      {flagged.length ? <Text style={s.note}>{FLAG_NOTE}</Text> : null}
       {goals.note ? <Text style={s.note}>Note: {goals.note}</Text> : null}
     </Card>
   );

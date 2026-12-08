@@ -7,8 +7,10 @@ import type { Direction } from "./targets";
  * inside the app; the server only stores what each person ate.
  *
  * The values are typical estimates for one ordinary serving, rounded. Recipes
- * and brands vary, so check them against USDA FoodData Central (or a
- * dietitian's list) before real patients rely on them.
+ * and brands vary. Foods matched to USDA FoodData Central are listed in
+ * usdaReference.ts, and tests keep their protein, carbs and fat in line with
+ * USDA's. The rest still need checking (or a dietitian's list) before real
+ * patients rely on them.
  */
 
 export type FoodCategory =
@@ -89,10 +91,10 @@ export const foods: Food[] = [
   }),
   f("sambar", "Sambar", "indian", "1 cup", 140, 6, 20, 4),
   f("idli", "Idli", "indian", "1 piece", 58, 2, 12, 0.2, { aliases: ["idly"] }),
-  f("dosa", "Plain dosa", "indian", "1 medium", 135, 3, 20, 4, {
+  f("dosa", "Plain dosa", "indian", "1 medium", 135, 3.7, 24, 2.6, {
     aliases: ["dosai"],
   }),
-  f("masala-dosa", "Masala dosa", "indian", "1 dosa", 330, 7, 45, 13),
+  f("masala-dosa", "Masala dosa", "indian", "1 dosa", 330, 10, 55, 7.7),
   f("poha", "Poha", "indian", "1 cup", 250, 5, 45, 6, { aliases: ["aval"] }),
   f("upma", "Upma", "indian", "1 cup", 250, 6, 38, 8, { aliases: ["uppittu"] }),
   f("paratha", "Plain paratha", "indian", "1 medium", 230, 5, 30, 10),
@@ -100,7 +102,7 @@ export const foods: Food[] = [
   f("paneer", "Paneer", "indian", "100 g", 265, 18, 1.2, 21, {
     aliases: ["cottage cheese"],
   }),
-  f("palak-paneer", "Palak paneer", "indian", "1 cup", 300, 13, 10, 22, {
+  f("palak-paneer", "Palak paneer", "indian", "1 cup", 300, 16, 13, 21, {
     aliases: ["saag paneer"],
   }),
   f("chana-masala", "Chana masala", "indian", "1 cup", 270, 12, 38, 8, {
@@ -109,8 +111,8 @@ export const foods: Food[] = [
   f("rajma", "Rajma", "indian", "1 cup", 240, 12, 35, 6, {
     aliases: ["kidney bean curry"],
   }),
-  f("chicken-curry", "Chicken curry", "indian", "1 cup", 300, 25, 8, 18),
-  f("biryani", "Chicken biryani", "indian", "1 cup", 330, 16, 40, 12),
+  f("chicken-curry", "Chicken curry", "indian", "1 cup", 300, 18, 18, 18),
+  f("biryani", "Chicken biryani", "indian", "1 cup", 330, 23, 43, 7.6),
   f("khichdi", "Khichdi", "indian", "1 cup", 220, 8, 35, 5, {
     aliases: ["kichdi"],
   }),

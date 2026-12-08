@@ -136,11 +136,26 @@ function addDaysTo(day: Date, days: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+export type PlanOptions = {
+  /**
+   * Keep weight instead of aiming to lose or gain. Used when a health
+   * condition means some needs should be set by the person's care team.
+   */
+  blockWeightGoal?: boolean;
+};
+
+export const WEIGHT_GOAL_BLOCKED_NOTE =
+  "Because a condition you shared means some of your needs should be set by your care team, this shows the calories to keep your weight, not a weight-change goal.";
+
 /**
- * The daily goal for a plan, or why no number is given. Pure: the same plan
- * and date always give the same result.
+ * The daily goal for a plan, or why no number is given. Pure: the same plan,
+ * date and options always give the same result.
  */
-export function planTargets(plan: GoalPlan, now = new Date()): PlanOutcome {
+export function planTargets(
+  plan: GoalPlan,
+  now = new Date(),
+  options: PlanOptions = {},
+): PlanOutcome {
   if (plan.ageYears < ADULT_MIN_AGE)
     return {
       status: "not-for-you",
@@ -189,6 +204,10 @@ export function planTargets(plan: GoalPlan, now = new Date()): PlanOutcome {
     notes.push(
       "Your weight is already below a typical healthy range for your height, so this shows the calories to keep your weight. Please talk to your doctor before trying to lose weight.",
     );
+  }
+  if (options.blockWeightGoal && direction !== "maintain") {
+    direction = "maintain";
+    notes.push(WEIGHT_GOAL_BLOCKED_NOTE);
   }
 
   let delta = 0;
@@ -306,9 +325,12 @@ export function targetFor(direction: Direction, weightKg: number): number {
 }
 
 /** One line on the goal behind a plan, or null when there is no plan. */
-export function planLine(plan: GoalPlan | null | undefined): string | null {
+export function planLine(
+  plan: GoalPlan | null | undefined,
+  options: PlanOptions = {},
+): string | null {
   if (!plan) return null;
-  const out = planTargets(plan);
+  const out = planTargets(plan, new Date(), options);
   if (out.status !== "ok") return null;
   const t = out.targets;
   return directionText(t.direction, t.weeklyChangeKg, plan.units);
