@@ -3,9 +3,9 @@ import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { DEMO_MODE } from "../lib/api";
-import { SessionProvider } from "../lib/session";
-import { colors } from "../theme";
+import { DEMO_MODE } from "../api/client";
+import { SessionProvider } from "../features/auth/session";
+import { colors } from "../shared/ui/theme";
 
 /** On a wide web screen, show the app at phone width so it looks like the phone app. */
 function PhoneFrame({ children }: { children: ReactNode }) {

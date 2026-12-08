@@ -6,7 +6,7 @@ import {
   toDay,
   weekDays,
   weekLabel,
-} from "../src/lib/dates";
+} from "../src/shared/lib/dates";
 
 describe("dates", () => {
   it("formats local days", () => {

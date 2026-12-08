@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ApiError, createClient } from "../src/lib/http";
+import { ApiError, createClient } from "../src/api/http";
 
 const reply = (status: number, body: unknown) =>
   (async () =>

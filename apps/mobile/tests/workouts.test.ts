@@ -9,8 +9,8 @@ import {
   setLabel,
   templates,
   totalSets,
-} from "../src/lib/workouts";
-import { buildSteps, estimateMinutes } from "../src/lib/guided";
+} from "../src/features/workouts/logic/workouts";
+import { buildSteps, estimateMinutes } from "../src/features/workouts/logic/guided";
 
 describe("workout templates", () => {
   it("have unique ids and valid exercises", () => {

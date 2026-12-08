@@ -11,8 +11,8 @@ import {
   scaleFood,
   searchFoods,
   suggestionsFor,
-} from "../src/lib/foods";
-import { mealTypes } from "../src/lib/nutrition";
+} from "../src/features/nutrition/logic/foods";
+import { mealTypes } from "../src/features/nutrition/logic/nutrition";
 
 describe("common foods list", () => {
   it("has unique, server-safe ids and sensible numbers", () => {

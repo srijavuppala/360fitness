@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { localApi, setLocalToken } from "../src/lib/localApi";
+import { localApi, setLocalToken } from "../src/api/demoApi";
 
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -76,12 +76,12 @@ test("demo mode: the sample account opens with a fresh made-up week each time", 
   const first = await localApi.sample();
   assert.equal(first.user.hasPassword, false);
   setLocalToken(first.token);
-  const day = (await import("../src/lib/dates")).today();
+  const day = (await import("../src/shared/lib/dates")).today();
   const s = await localApi.summary(day);
   assert.equal(s.eaten.kcal, 570);
   // The sample patient has a goal worked out from a plan, not typed numbers.
   assert.equal(s.goals.plan?.direction, "lose");
-  const { planTargets } = await import("../src/lib/targets");
+  const { planTargets } = await import("../src/features/nutrition/logic/targets");
   const t = planTargets(s.goals.plan!);
   assert.equal(t.status, "ok");
   if (t.status === "ok") assert.equal(s.goals.kcal, t.targets.kcal);
@@ -196,7 +196,7 @@ test("demo mode saves a goal plan and refuses odd goals, like the server", async
     password: "made-up-pass",
   });
   setLocalToken(token);
-  const { planTargets, startingPlan } = await import("../src/lib/targets");
+  const { planTargets, startingPlan } = await import("../src/features/nutrition/logic/targets");
   const plan = {
     ...startingPlan,
     direction: "lose" as const,
