@@ -196,6 +196,17 @@ describe("encryption at rest", () => {
     );
   });
 
+  it("creates the data folder for the key on a fresh clone", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fitness360-key-"));
+    try {
+      const file = join(dir, "data", "app.db");
+      const made = loadDataKey({ databaseFile: file, production: false });
+      assert.equal(made.length, 32);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("makes a private development key, and requires one in production", () => {
     const dir = mkdtempSync(join(tmpdir(), "fitness360-key-"));
     try {

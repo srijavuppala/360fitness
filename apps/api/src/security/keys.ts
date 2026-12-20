@@ -1,5 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname } from "node:path";
 import { parseKey } from "./crypto.ts";
 
 /**
@@ -26,6 +33,8 @@ export function loadDataKey(options: {
   if (options.databaseFile === ":memory:") return randomBytes(32);
   const keyFile = `${options.databaseFile}.key`;
   if (!existsSync(keyFile)) {
+    // On a fresh clone the data folder doesn't exist yet.
+    mkdirSync(dirname(keyFile), { recursive: true });
     writeFileSync(keyFile, randomBytes(32).toString("base64") + "\n", {
       mode: 0o600,
     });
