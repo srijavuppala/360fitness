@@ -4,10 +4,10 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { createApp } from "../src/app.ts";
-import { openDb } from "../src/db.ts";
-import { loadDataKey } from "../src/security/keys.ts";
-import { setRole } from "../src/security/roles.ts";
+import { createApp } from "../../src/app.ts";
+import { openDb } from "../../src/db.ts";
+import { loadDataKey } from "../../src/security/keys.ts";
+import { setRole } from "../../src/security/roles.ts";
 
 // A clock the tests can move forward, for auto sign-out and lockout.
 let clock = Date.parse("2026-12-07T12:00:00Z");

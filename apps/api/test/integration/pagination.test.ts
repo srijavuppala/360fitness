@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { createApp } from "../src/app.ts";
-import { openDb } from "../src/db.ts";
-import { decodeCursor, encodeCursor, toPage } from "../src/pagination.ts";
+import { createApp } from "../../src/app.ts";
+import { openDb } from "../../src/db.ts";
+import { decodeCursor, encodeCursor, toPage } from "../../src/pagination.ts";
 
 const db = openDb(":memory:");
 const server = createApp(db, { authLimit: 1000 }).listen(0);
@@ -71,10 +71,23 @@ describe("cursor helpers", () => {
 
   it("uses the extra row only to say there is more", () => {
     const rows = [1, 2, 3];
-    const page = toPage(rows, 2, (r) => [r], (r) => r * 10);
+    const page = toPage(
+      rows,
+      2,
+      (r) => [r],
+      (r) => r * 10,
+    );
     assert.deepEqual(page.items, [10, 20]);
     assert.deepEqual(decodeCursor(page.nextCursor as string, ["n"]), [2]);
-    assert.equal(toPage(rows, 3, (r) => [r], (r) => r).nextCursor, null);
+    assert.equal(
+      toPage(
+        rows,
+        3,
+        (r) => [r],
+        (r) => r,
+      ).nextCursor,
+      null,
+    );
   });
 });
 
@@ -107,7 +120,12 @@ describe("meal history", () => {
     for (let d = 1; d <= 6; d++)
       await call("POST", "/meals", {
         token,
-        body: { date: day(d), mealType: "lunch", name: `Lunch ${d}`, kcal: 400 },
+        body: {
+          date: day(d),
+          mealType: "lunch",
+          name: `Lunch ${d}`,
+          kcal: 400,
+        },
       });
     const first = await call("GET", "/meals/history?limit=3", { token });
     // A new meal on a newer day lands before the cursor, so the next page
@@ -172,7 +190,9 @@ describe("workout history and saved workouts", () => {
           status: d % 2 ? "done" : "planned",
         },
       });
-    const done = (await allPages("/workout-logs/history?status=done&limit=2", token)).flat() as unknown as {
+    const done = (
+      await allPages("/workout-logs/history?status=done&limit=2", token)
+    ).flat() as unknown as {
       title: string;
       status: string;
     }[];
