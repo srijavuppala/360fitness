@@ -11,9 +11,19 @@
     "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch --import tsx src/server.ts",
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --import tsx src/server.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --disable-warning=ExperimentalWarning --import tsx --test test/*.test.ts",
-    "check": "npm run typecheck && npm test",
-    "set-role": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --import tsx scripts/set-role.ts"
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test 'test/**/*.test.ts'",
+    "test:unit": "node --disable-warning=ExperimentalWarning --import tsx --test 'test/unit/*.test.ts'",
+    "test:integration": "node --disable-warning=ExperimentalWarning --import tsx --test 'test/integration/*.test.ts'",
+    "test:watch": "node --disable-warning=ExperimentalWarning --import tsx --watch --test 'test/**/*.test.ts'",
+    "test:coverage": "node --disable-warning=ExperimentalWarning --import tsx --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=90 'test/**/*.test.ts'",
+    "format": "prettier --write src test scripts",
+    "format:check": "prettier --check src test scripts",
+    "check": "npm run typecheck && npm run format:check && npm run test:coverage",
+    "seed": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --import tsx scripts/seed.ts",
+    "set-role": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --import tsx scripts/set-role.ts",
+    "docker:build": "docker build -t fitness360-api .",
+    "docker:up": "docker compose -f ../../docker-compose.yml up --build -d",
+    "docker:down": "docker compose -f ../../docker-compose.yml down"
   },
   "dependencies": {
     "cors": "^2.8.6",
@@ -27,6 +37,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.7",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.3"
   }
 }

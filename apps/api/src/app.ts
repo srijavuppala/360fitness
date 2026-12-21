@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs";
 import cors from "cors";
-import express, { type NextFunction, type Request, type Response } from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 import helmet from "helmet";
 import { ZodError } from "zod";
 import { buildContext, type AppOptions } from "./context.ts";
@@ -16,6 +21,11 @@ import { workoutLogRoutes } from "./routes/workoutLogs.ts";
 import { workoutRoutes } from "./routes/workouts.ts";
 
 export type { AppOptions } from "./context.ts";
+
+/** The API's version, from package.json, shown by /health and /. */
+export const API_VERSION: string = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+).version;
 export { DEFAULT_GOALS } from "./mappers.ts";
 export { weekOf } from "./queries.ts";
 
@@ -43,8 +53,33 @@ export function createApp(db: DB, options: AppOptions = {}) {
   );
   app.use(express.json({ limit: "100kb" }));
 
+  // Liveness and readiness in one: answers 503 when the database can't be
+  // read, so Docker and hosting health checks restart a broken server.
+  // It says nothing about any account, so it needs no sign-in.
   app.get("/health", (_req, res) => {
-    res.json({ ok: true });
+    let database = "ok";
+    try {
+      db.prepare("SELECT 1").get();
+    } catch {
+      database = "unavailable";
+    }
+    const ok = database === "ok";
+    res.status(ok ? 200 : 503).json({
+      ok,
+      status: ok ? "healthy" : "unhealthy",
+      database,
+      version: API_VERSION,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // What this server is, for people and tools poking at it.
+  app.get("/", (_req, res) => {
+    res.json({
+      name: "360 Fitness API",
+      version: API_VERSION,
+      health: "/health",
+    });
   });
 
   app.use(authRoutes(ctx));
