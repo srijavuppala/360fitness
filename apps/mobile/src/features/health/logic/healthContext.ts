@@ -43,12 +43,9 @@ export const conditionRules: Partial<Record<Condition, ConditionRule>> = {
     lowerProtein: true,
     holdWeight: true,
   },
-  // Carbohydrate guidance depends on the care team's plan; no fixed low-carb
-  // share is invented.
-  [DIABETES]: {
-    impacts: { carbs: "CONDITION_SENSITIVE" },
-    notice: "sensitive",
-  },
+  // Carbohydrate guidance depends on the care team's plan, so no low-carb
+  // share is invented. The usual number is shown, with a note (no "*").
+  [DIABETES]: { impacts: {}, notice: "sensitive" },
   // No approved calorie or macro change for these, so they only get a notice.
   // Sodium and fluid are not tracked.
   "Liver-related condition": { impacts: {}, notice: "general-condition" },

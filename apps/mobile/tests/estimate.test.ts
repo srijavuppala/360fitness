@@ -213,7 +213,7 @@ test("None of the above, or preferring not to say, leaves the estimate alone", (
   assert.equal(kcal({}, ["Prefer not to disclose"]), BASE_KCAL);
 });
 
-test("diabetes keeps calories and the weight goal, and marks carbs with *", () => {
+test("diabetes keeps calories, the weight goal and the usual numbers, with a note and no *", () => {
   const lose = { weight: "70", target: "62", heightCm: "165" } as const;
   const plain = estimate(lose);
   const diabetes = estimate(lose, ["Diabetes (Type 1 / Type 2)"]);
@@ -221,7 +221,8 @@ test("diabetes keeps calories and the weight goal, and marks carbs with *", () =
     throw new Error("estimate");
   assert.equal(diabetes.t.kcal, plain.t.kcal);
   assert.equal(diabetes.t.direction, "lose");
-  assert.deepEqual(diabetes.goal.flagged, ["carbs"]);
+  assert.deepEqual(diabetes.goal.flagged, []);
+  assert.deepEqual(diabetes.goal.notices, ["sensitive"]);
 });
 
 test("high blood pressure, liver, thyroid, heart and other only add a note", () => {
@@ -261,14 +262,14 @@ test("a kidney condition also stops a weight gain goal", () => {
   assert.equal(e.t.kcal, BASE_KCAL);
 });
 
-test("kidney with diabetes lowers protein and still marks carbs", () => {
+test("kidney with diabetes lowers protein and shows no *", () => {
   const e = estimate({ weight: "70", target: "62", heightCm: "165" }, [
     "Kidney-related condition",
     "Diabetes (Type 1 / Type 2)",
   ]);
   if (e.status !== "ok") throw new Error("expected estimate");
   assert.equal(e.t.proteinG, Math.round(0.8 * 70));
-  assert.deepEqual(e.goal.flagged, ["carbs"]);
+  assert.deepEqual(e.goal.flagged, []);
 });
 
 test("changing the health answers changes the result, and taking them away goes back", () => {
@@ -278,4 +279,23 @@ test("changing the health answers changes the result, and taking them away goes 
   const after = kcal(lose, ["None of the above"]);
   assert.notEqual(before, withKidney);
   assert.equal(before, after);
+});
+
+test("no health answer ever marks a number with *, and every nutrient is a number", () => {
+  const all: Condition[] = [
+    "Kidney-related condition",
+    "Diabetes (Type 1 / Type 2)",
+    "High blood pressure (Hypertension)",
+    "Liver-related condition",
+    "Thyroid-related condition",
+    "Heart-related condition",
+    "Other health condition",
+  ];
+  for (const set of [...all.map((c) => [c]), all]) {
+    const e = estimate({ weight: "70", target: "62", heightCm: "165" }, set);
+    if (e.status !== "ok") throw new Error("expected estimate");
+    assert.deepEqual(e.goal.flagged, [], set.join());
+    for (const n of [e.t.kcal, e.t.proteinG, e.t.carbsG, e.t.fatG])
+      assert.ok(Number.isFinite(n) && n > 0, set.join());
+  }
 });

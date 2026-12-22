@@ -174,18 +174,19 @@ test("kidney: protein is set lower with no *, and the goal keeps weight steady",
   assert.ok(goal.outcome.targets.notes.includes(WEIGHT_GOAL_BLOCKED_NOTE));
 });
 
-test("diabetes: carbs are flagged and the weight goal stays", () => {
+test("diabetes: the usual numbers are shown with a note, and the weight goal stays", () => {
   const goal = healthGoal(plan, answers(DIABETES), NOW);
   assert.equal(goal.status, "CONDITION_SENSITIVE");
-  assert.deepEqual(goal.flagged, ["carbs"]);
+  assert.deepEqual(goal.flagged, []);
+  assert.deepEqual(goal.notices, ["sensitive"]);
   assert.equal(goal.weightGoalBlocked, false);
   assert.deepEqual(goal.outcome, general);
 });
 
-test("kidney and diabetes: protein is lowered, carbs are flagged, nothing averaged", () => {
+test("kidney and diabetes: protein is lowered, nothing is flagged", () => {
   const goal = healthGoal(plan, answers(KIDNEY, DIABETES), NOW);
   assert.equal(goal.status, "CONDITION_SENSITIVE");
-  assert.deepEqual(goal.flagged, ["carbs"]);
+  assert.deepEqual(goal.flagged, []);
   assert.deepEqual(goal.notices, ["kidney", "sensitive"]);
   if (goal.outcome.status !== "ok" || maintenance.status !== "ok") return;
   assert.equal(
@@ -261,7 +262,7 @@ const fromDoctor: Goals = {
 test("saved goals show the right line and flags, and a doctor's numbers are never flagged", () => {
   assert.match(goalLine(fromPlan, null) ?? "", /^Lose about/);
   assert.equal(goalLine(fromPlan, answers(KIDNEY)), "Keep your weight steady");
-  assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY, DIABETES)), ["carbs"]);
+  assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY, DIABETES)), []);
   assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY)), []);
   assert.deepEqual(flaggedFor(fromDoctor, answers(KIDNEY, DIABETES)), []);
   assert.equal(goalLine(fromDoctor, answers(KIDNEY)), null);

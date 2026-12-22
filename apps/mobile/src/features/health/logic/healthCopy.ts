@@ -21,7 +21,7 @@ export const noticeText: Record<NoticeKey, string> = {
   kidney:
     "Because of a kidney condition, your protein goal is set lower than usual, at about 0.8 g for each kg of your body weight. This is a general estimate, and needs can be higher, for example on dialysis, so please check it with your care team. The goal also keeps your weight steady instead of aiming to lose or gain. If your care team gave you numbers, choose “Use my doctor’s numbers”.",
   sensitive:
-    "Because of a condition you shared, some targets may need a personal value. They’re marked *. This is a general starting estimate, so please check it with your doctor or registered dietitian.",
+    "With diabetes, the right amount of carbohydrate can differ from person to person. These numbers are a general starting estimate, so please check them with your doctor or registered dietitian.",
   "general-condition":
     "You told us about a health condition. This is a general estimate, and your doctor or registered dietitian can tell you whether it suits you.",
   conflict:
