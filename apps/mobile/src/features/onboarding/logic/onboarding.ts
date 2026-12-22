@@ -257,3 +257,11 @@ export const markOnboarded = (userId: string) => {
   finishedFor = userId;
 };
 export const justOnboarded = (userId: string) => finishedFor === userId;
+
+/** The first name typed on the first question, or an error to show. */
+export function checkName(text: string): { name?: string; error?: string } {
+  const name = text.trim().replace(/\s+/g, " ");
+  if (!name || name.includes("@") || name.length > 40)
+    return { error: "Enter your first name" };
+  return { name };
+}

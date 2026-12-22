@@ -349,10 +349,8 @@ function GoalsForm({
           {outcome.status === "ok" ? (
             <EstimateCard
               targets={outcome.targets}
-              goal={{
-                ...goal,
-                notices: goal.notices.filter((n) => n !== "unknown"),
-              }}
+              goal={goal}
+              hideUnknown
               units={plan.units}
               title="YOUR DAILY GOAL"
             />

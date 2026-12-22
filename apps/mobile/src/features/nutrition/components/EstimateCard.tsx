@@ -5,10 +5,8 @@ import { colors as c, radius } from "../../../shared/ui/theme";
 import { ESTIMATE_DISCLAIMER, noticeText } from "../../health/logic/healthCopy";
 import type { HealthGoal } from "../../health/logic/healthGoal";
 import { directionText, type PlanTargets } from "../logic/targets";
+import { visibleNotes, visibleNotices } from "../logic/estimateNotes";
 import { MacroRing } from "./MacroRing";
-
-/** Notes that repeat what the screen already says are left out. */
-const hidden = (note: string) => note.startsWith("That pace was slowed");
 
 /**
  * The daily estimate: calories in a ring split by protein, carbs and fat,
@@ -19,11 +17,13 @@ export function EstimateCard({
   goal,
   units,
   title = "ESTIMATED DAILY CALORIES",
+  hideUnknown = false,
 }: {
   targets: PlanTargets;
   goal: Pick<HealthGoal, "flagged" | "notices">;
   units: Units;
   title?: string;
+  hideUnknown?: boolean;
 }) {
   return (
     <View style={s.card} accessibilityLiveRegion="polite">
@@ -42,20 +42,16 @@ export function EstimateCard({
           : ""}
         .
       </Text>
-      {targets.notes
-        .filter((n) => !hidden(n))
-        .map((n) => (
-          <Text key={n} style={s.warn}>
-            {n}
-          </Text>
-        ))}
-      {goal.notices
-        .filter((n) => noticeText[n])
-        .map((n) => (
-          <Text key={n} style={s.hint}>
-            {noticeText[n]}
-          </Text>
-        ))}
+      {visibleNotes(targets.notes).map((n) => (
+        <Text key={n} style={s.warn}>
+          {n}
+        </Text>
+      ))}
+      {visibleNotices(goal.notices, { hideUnknown }).map((n) => (
+        <Text key={n} style={s.hint}>
+          {noticeText[n]}
+        </Text>
+      ))}
       <Text style={s.hint}>{ESTIMATE_DISCLAIMER}</Text>
     </View>
   );

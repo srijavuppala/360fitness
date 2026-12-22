@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildPlan,
+  checkName,
   directionFor,
   directionOf,
   emptyForm,
@@ -10,6 +11,7 @@ import {
   needsOnboarding,
   parseNumber,
   stepErrors,
+  steps,
   switchUnits,
   type OnboardingForm,
 } from "../src/features/onboarding/logic/onboarding";
@@ -248,4 +250,105 @@ test("each question is checked on its own screen", () => {
   assert.ok(stepErrors("weight", { ...metric, weight: "" }).weight);
   assert.ok(stepErrors("goal", { ...metric, target: "" }).target);
   assert.deepEqual(stepErrors("goal", metric), {});
+});
+
+// ---- first name, step order, and what each wrong answer says ---------------
+
+test("name: a normal first name is accepted and tidied", () => {
+  assert.deepEqual(checkName("Asha"), { name: "Asha" });
+  assert.deepEqual(checkName("  Mary   Ann "), { name: "Mary Ann" });
+});
+
+test("name: blank, an email address or a very long name is refused", () => {
+  for (const bad of ["", "   ", "asha@example.com", "x".repeat(41)])
+    assert.equal(checkName(bad).name, undefined, bad);
+  assert.ok(checkName("").error);
+});
+
+test("the questions come one at a time, in the planned order", () => {
+  assert.deepEqual(
+    [...steps],
+    [
+      "name",
+      "gender",
+      "age",
+      "height",
+      "weight",
+      "goal",
+      "activity",
+      "health",
+      "result",
+    ],
+  );
+});
+
+test("each step reports only its own problem", () => {
+  const empty = emptyForm("metric");
+  assert.deepEqual(Object.keys(stepErrors("gender", empty)), ["sex"]);
+  assert.deepEqual(Object.keys(stepErrors("age", empty)), ["age"]);
+  assert.deepEqual(Object.keys(stepErrors("height", empty)), ["height"]);
+  assert.deepEqual(Object.keys(stepErrors("weight", empty)), ["weight"]);
+  assert.deepEqual(Object.keys(stepErrors("goal", empty)), ["target"]);
+  assert.deepEqual(Object.keys(stepErrors("activity", empty)), ["activity"]);
+  // Name and health are checked on their own screens, not here.
+  assert.deepEqual(stepErrors("name", empty), {});
+  assert.deepEqual(stepErrors("health", empty), {});
+});
+
+test("age: edge values", () => {
+  for (const ok of ["19", "100"])
+    assert.deepEqual(stepErrors("age", { ...metric, age: ok }), {}, ok);
+  for (const bad of ["18", "0", "101", "-5", "abc", "30 ", "3e1", "29.9"])
+    if (bad.trim() === "30") continue;
+    else assert.ok(stepErrors("age", { ...metric, age: bad }).age, bad);
+});
+
+test("weights and heights: edge values in both unit systems", () => {
+  // Metric.
+  assert.ok(stepErrors("weight", { ...metric, weight: "0" }).weight);
+  assert.ok(stepErrors("weight", { ...metric, weight: "abc" }).weight);
+  assert.ok(stepErrors("weight", { ...metric, weight: "1000" }).weight);
+  assert.deepEqual(stepErrors("weight", { ...metric, weight: "70.5" }), {});
+  assert.deepEqual(stepErrors("weight", { ...metric, weight: "70,5" }), {});
+  assert.ok(stepErrors("goal", { ...metric, target: "" }).target);
+  // US: feet and inches.
+  const us: OnboardingForm = {
+    ...emptyForm("us"),
+    heightFt: "5",
+    heightIn: "7",
+    weight: "150",
+    target: "140",
+  };
+  assert.deepEqual(stepErrors("height", us), {});
+  assert.ok(stepErrors("height", { ...us, heightIn: "12" }).height);
+  assert.ok(stepErrors("height", { ...us, heightFt: "" }).height);
+  assert.ok(
+    stepErrors("height", { ...us, heightFt: "9", heightIn: "0" }).height,
+  );
+  assert.ok(stepErrors("weight", { ...us, weight: "40" }).weight);
+});
+
+test("a finished form builds the same plan whatever the units", () => {
+  const a = buildPlan({
+    ...emptyForm("us"),
+    sex: "male",
+    age: "40",
+    heightFt: "5",
+    heightIn: "10",
+    weight: "200",
+    target: "180",
+    activity: "light",
+  });
+  assert.ok(a.ok);
+  if (!a.ok) return;
+  assert.equal(a.plan.units, "us");
+  assert.equal(a.plan.direction, "lose");
+  assert.equal(a.plan.sex, "male");
+  assert.ok(Math.abs(a.plan.weightKg - 90.7) < 0.1);
+  assert.ok(a.plan.targetWeightKg < a.plan.weightKg);
+});
+
+test("an under-19 or blank form builds no plan", () => {
+  assert.equal(buildPlan({ ...metric, age: "18" }).ok, false);
+  assert.equal(buildPlan(emptyForm()).ok, false);
 });

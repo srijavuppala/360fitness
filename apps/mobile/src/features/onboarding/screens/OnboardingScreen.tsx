@@ -40,6 +40,7 @@ import {
 } from "../../nutrition/logic/targets";
 import {
   buildPlan,
+  checkName,
   directionOf,
   emptyForm,
   markOnboarded,
@@ -85,11 +86,12 @@ export default function OnboardingScreen() {
 
   const next = async () => {
     if (step === "name") {
-      const typed = nameText.trim();
-      if (!typed || typed.includes("@") || typed.length > 40) {
-        setErrors({ name: "Enter your first name" });
+      const checked = checkName(nameText);
+      if (!checked.name) {
+        setErrors({ name: checked.error ?? "Enter your first name" });
         return;
       }
+      const typed = checked.name;
       setBusy(true);
       try {
         if (typed !== user?.name)

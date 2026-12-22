@@ -15,6 +15,11 @@ import type { OnboardingForm } from "../src/features/onboarding/logic/onboarding
 import { answersFrom } from "../src/features/health/logic/health";
 import type { Condition } from "../src/features/health/logic/health";
 import { healthGoal } from "../src/features/health/logic/healthGoal";
+import {
+  choosablePaces,
+  isPlan,
+  paces,
+} from "../src/features/nutrition/logic/targets";
 
 const base: OnboardingForm = {
   ...emptyForm("metric"),
@@ -297,5 +302,56 @@ test("no health answer ever marks a number with *, and every nutrient is a numbe
     assert.deepEqual(e.goal.flagged, [], set.join());
     for (const n of [e.t.kcal, e.t.proteinG, e.t.carbsG, e.t.fatG])
       assert.ok(Number.isFinite(n) && n > 0, set.join());
+  }
+});
+
+test("only the gentle and steady paces can be chosen, but an older faster goal still reads", () => {
+  assert.deepEqual([...choosablePaces], [0.25, 0.5]);
+  for (const p of choosablePaces) assert.ok(paces.includes(p));
+  const built = buildPlan({
+    ...base,
+    weight: "70",
+    target: "60",
+    heightCm: "165",
+  });
+  if (!built.ok) throw new Error("plan");
+  assert.equal(isPlan({ ...built.plan, pace: 0.75 }), true);
+  assert.equal(isPlan({ ...built.plan, pace: 1.5 }), false);
+});
+
+test("kidney protein follows body weight: heavier means more, lighter means less", () => {
+  const protein = (w: string) => {
+    const e = estimate({ weight: w, target: w, heightCm: "165" }, [
+      "Kidney-related condition",
+    ]);
+    if (e.status !== "ok") throw new Error("estimate");
+    return e.t.proteinG;
+  };
+  assert.equal(protein("50"), 40);
+  assert.equal(protein("80"), 64);
+  assert.ok(protein("90") > protein("60"));
+});
+
+test("every combination of conditions gives a full set of numbers and no *", () => {
+  const options: Condition[] = [
+    "Kidney-related condition",
+    "Diabetes (Type 1 / Type 2)",
+    "High blood pressure (Hypertension)",
+    "Liver-related condition",
+    "Thyroid-related condition",
+    "Heart-related condition",
+    "Other health condition",
+  ];
+  for (let mask = 1; mask < 1 << options.length; mask++) {
+    const picked = options.filter((_, i) => mask & (1 << i));
+    const e = estimate({ weight: "70", target: "62", heightCm: "165" }, picked);
+    if (e.status !== "ok") throw new Error(picked.join());
+    assert.deepEqual(e.goal.flagged, [], picked.join());
+    assert.ok(
+      e.t.kcal > 0 && e.t.proteinG > 0 && e.t.carbsG > 0 && e.t.fatG > 0,
+      picked.join(),
+    );
+    const kidney = picked.includes("Kidney-related condition");
+    assert.equal(e.t.direction === "maintain", kidney, picked.join());
   }
 });
