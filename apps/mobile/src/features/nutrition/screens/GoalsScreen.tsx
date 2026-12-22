@@ -33,7 +33,11 @@ import {
 } from "../logic/targets";
 import type { Goals, HealthProfile } from "../../../api/types";
 import { conditionsLine } from "../../health/logic/health";
-import { FLAG_NOTE, noticeText } from "../../health/logic/healthCopy";
+import {
+  ESTIMATE_DISCLAIMER,
+  FLAG_NOTE,
+  noticeText,
+} from "../../health/logic/healthCopy";
 import { healthGoal } from "../../health/logic/healthGoal";
 import { useLoader } from "../../../shared/hooks/useLoader";
 import { colors as c, radius } from "../../../shared/ui/theme";
@@ -381,15 +385,14 @@ function GoalsForm({
               {goal.flagged.length ? (
                 <Text style={s.hint}>{FLAG_NOTE}</Text>
               ) : null}
-              {notices.map((n) => (
-                <Text key={n} style={s.hint}>
-                  {noticeText[n]}
-                </Text>
-              ))}
-              <Text style={s.hint}>
-                An estimate from standard formulas, not medical advice. If your
-                doctor gave you numbers, use those instead.
-              </Text>
+              {notices
+                .filter((n) => noticeText[n])
+                .map((n) => (
+                  <Text key={n} style={s.hint}>
+                    {noticeText[n]}
+                  </Text>
+                ))}
+              <Text style={s.hint}>{ESTIMATE_DISCLAIMER}</Text>
             </View>
           ) : (
             <Notice>{outcome.message}</Notice>

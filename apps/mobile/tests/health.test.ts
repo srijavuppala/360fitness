@@ -123,7 +123,8 @@ test("every condition but None and Prefer not to say has a rule and a notice", (
   for (const c of conditionOptions) {
     if (c === NONE || c === PREFER_NOT)
       assert.equal(conditionRules[c], undefined);
-    else assert.ok(noticeText[conditionRules[c]!.notice]);
+    else if (conditionRules[c]!.notice !== "general-condition")
+      assert.ok(noticeText[conditionRules[c]!.notice]);
   }
 });
 

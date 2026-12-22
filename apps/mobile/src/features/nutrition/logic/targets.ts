@@ -152,7 +152,7 @@ export type PlanOptions = {
 };
 
 export const WEIGHT_GOAL_BLOCKED_NOTE =
-  "Because a condition you shared means some of your needs should be set by your care team, this shows the calories to keep your weight, not a weight-change goal.";
+  "Because of the condition you shared, your weight is kept steady instead of aiming to lose or gain.";
 
 /**
  * The daily goal for a plan, or why no number is given. Pure: the same plan,

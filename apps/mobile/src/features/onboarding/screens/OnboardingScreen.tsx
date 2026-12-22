@@ -28,6 +28,7 @@ import {
 import {
   CONSENT_DEMO,
   CONSENT_SERVER,
+  ESTIMATE_DISCLAIMER,
   FLAG_NOTE,
   HEALTH_INTRO,
   HEALTH_NOTICE,
@@ -70,9 +71,10 @@ export default function OnboardingScreen() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [nameText, setNameText] = useState(
-    user && !user.name.includes("@") ? user.name : "",
-  );
+  // What was typed, or null until they type: then the saved name is shown.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const nameText =
+    typedName ?? (user && !user.name.includes("@") ? user.name : "");
 
   const update = (patch: Partial<OnboardingForm>) => {
     setForm({ ...form, ...patch });
@@ -181,7 +183,7 @@ export default function OnboardingScreen() {
               label="First name"
               value={nameText}
               onChangeText={(t) => {
-                setNameText(t);
+                setTypedName(t);
                 setErrors({});
               }}
               autoComplete="given-name"
@@ -430,14 +432,14 @@ export default function OnboardingScreen() {
                 {goal?.flagged.length ? (
                   <Text style={s.hint}>{FLAG_NOTE}</Text>
                 ) : null}
-                {goal?.notices.map((n) => (
-                  <Text key={n} style={s.hint}>
-                    {noticeText[n]}
-                  </Text>
-                ))}
-                <Text style={s.hint}>
-                  This is an estimate, not medical advice.
-                </Text>
+                {goal?.notices
+                  .filter((n) => noticeText[n])
+                  .map((n) => (
+                    <Text key={n} style={s.hint}>
+                      {noticeText[n]}
+                    </Text>
+                  ))}
+                <Text style={s.hint}>{ESTIMATE_DISCLAIMER}</Text>
               </View>
             ) : outcome && outcome.status !== "ok" ? (
               <Notice>{outcome.message}</Notice>
