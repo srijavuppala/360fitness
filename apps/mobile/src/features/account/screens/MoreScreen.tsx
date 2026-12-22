@@ -147,8 +147,8 @@ export default function MoreScreen() {
         <CardTitle>About your data</CardTitle>
         <Body muted>
           {DEMO_MODE
-            ? "This is a demo. Your account, goals, health conditions, meals and workouts stay in this browser on this device and are not sent anywhere. Clearing the browser's data removes them. Use made-up data only: the demo is not set up for medical records (HIPAA)."
-            : "Your account, goals, health conditions, meals and workouts are saved on your 360 Fitness server so you can see them on any phone you sign in on. Nothing is shared with anyone else. This early version is for testing and is not yet set up for medical records (HIPAA)."}
+            ? "This is a demo. Your data stays in this browser and isn't sent anywhere. Use made-up data only."
+            : "Your goals, health answers, meals and workouts are saved in your fitness account, so you can see them on any phone. Nothing is shared with anyone else."}
         </Body>
       </Card>
 
