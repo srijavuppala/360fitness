@@ -13,14 +13,12 @@ import {
   Sheet,
 } from "../../../shared/ui/components";
 import { api } from "../../../api/client";
-import { shortDate } from "../../../shared/lib/dates";
 import { ApiError } from "../../../api/http";
 import { parseWhole } from "../logic/nutrition";
 import {
   activityOptions,
   cmToFtIn,
   directionOptions,
-  directionText,
   ftInToCm,
   kgToLb,
   lbToKg,
@@ -33,11 +31,8 @@ import {
 } from "../logic/targets";
 import type { Goals, HealthProfile } from "../../../api/types";
 import { conditionsLine } from "../../health/logic/health";
-import {
-  ESTIMATE_DISCLAIMER,
-  FLAG_NOTE,
-  noticeText,
-} from "../../health/logic/healthCopy";
+import { EstimateCard } from "../components/EstimateCard";
+import { noticeText } from "../../health/logic/healthCopy";
 import { healthGoal } from "../../health/logic/healthGoal";
 import { useLoader } from "../../../shared/hooks/useLoader";
 import { colors as c, radius } from "../../../shared/ui/theme";
@@ -98,9 +93,6 @@ function GoalsForm({
 
   const goal = useMemo(() => healthGoal(plan, health), [plan, health]);
   const { outcome } = goal;
-  const mark = (key: "protein" | "carbs" | "fat") =>
-    goal.flagged.includes(key) ? "*" : "";
-  const notices = goal.notices.filter((n) => n !== "unknown");
   const us = plan.units === "us";
   const height = cmToFtIn(plan.heightCm);
   const update = (patch: Partial<GoalPlan>) => {
@@ -355,45 +347,15 @@ function GoalsForm({
           </Text>
 
           {outcome.status === "ok" ? (
-            <View style={s.result} accessibilityLiveRegion="polite">
-              <Text style={s.kicker}>YOUR DAILY GOAL</Text>
-              <Text style={s.kcal}>
-                {outcome.targets.kcal.toLocaleString("en-US")}
-                <Text style={s.unit}> kcal a day</Text>
-              </Text>
-              <Text style={s.resultLine}>
-                {directionText(
-                  outcome.targets.direction,
-                  outcome.targets.weeklyChangeKg,
-                  plan.units,
-                )}
-                {outcome.targets.weeksToGoal && outcome.targets.goalDate
-                  ? `, about ${outcome.targets.weeksToGoal} weeks (around ${shortDate(outcome.targets.goalDate)})`
-                  : ""}
-                .
-              </Text>
-              <Text style={s.macros}>
-                Protein{mark("protein")} {outcome.targets.proteinG} g · Carbs
-                {mark("carbs")} {outcome.targets.carbsG} g · Fat{mark("fat")}{" "}
-                {outcome.targets.fatG} g
-              </Text>
-              {outcome.targets.notes.map((n) => (
-                <Text key={n} style={s.note}>
-                  {n}
-                </Text>
-              ))}
-              {goal.flagged.length ? (
-                <Text style={s.hint}>{FLAG_NOTE}</Text>
-              ) : null}
-              {notices
-                .filter((n) => noticeText[n])
-                .map((n) => (
-                  <Text key={n} style={s.hint}>
-                    {noticeText[n]}
-                  </Text>
-                ))}
-              <Text style={s.hint}>{ESTIMATE_DISCLAIMER}</Text>
-            </View>
+            <EstimateCard
+              targets={outcome.targets}
+              goal={{
+                ...goal,
+                notices: goal.notices.filter((n) => n !== "unknown"),
+              }}
+              units={plan.units}
+              title="YOUR DAILY GOAL"
+            />
           ) : (
             <Notice>{outcome.message}</Notice>
           )}

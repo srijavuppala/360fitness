@@ -28,18 +28,13 @@ import {
 import {
   CONSENT_DEMO,
   CONSENT_SERVER,
-  ESTIMATE_DISCLAIMER,
-  FLAG_NOTE,
   HEALTH_INTRO,
   HEALTH_NOTICE,
-  noticeText,
 } from "../../health/logic/healthCopy";
-import { MacroRing } from "../components/MacroRing";
-import { healthGoal } from "../../health/logic/healthGoal";
-import { shortDate } from "../../../shared/lib/dates";
+import { EstimateCard } from "../../nutrition/components/EstimateCard";
+import { healthGoal, type HealthGoal } from "../../health/logic/healthGoal";
 import {
   activityOptions,
-  directionText,
   choosablePaces,
   paceText,
 } from "../../nutrition/logic/targets";
@@ -402,45 +397,11 @@ export default function OnboardingScreen() {
           <>
             <Title>Your daily estimate</Title>
             {outcome?.status === "ok" && built.ok ? (
-              <View style={s.result} accessibilityLiveRegion="polite">
-                <Text style={s.kicker}>ESTIMATED DAILY CALORIES</Text>
-                <MacroRing
-                  kcal={outcome.targets.kcal}
-                  proteinG={outcome.targets.proteinG}
-                  carbsG={outcome.targets.carbsG}
-                  fatG={outcome.targets.fatG}
-                  flagged={goal?.flagged}
-                />
-                <Text style={s.resultLine}>
-                  {directionText(
-                    outcome.targets.direction,
-                    outcome.targets.weeklyChangeKg,
-                    built.plan.units,
-                  )}
-                  {outcome.targets.weeksToGoal && outcome.targets.goalDate
-                    ? `, about ${outcome.targets.weeksToGoal} weeks (around ${shortDate(outcome.targets.goalDate)})`
-                    : ""}
-                  .
-                </Text>
-                {outcome.targets.notes
-                  .filter((n) => !n.startsWith("That pace was slowed"))
-                  .map((n) => (
-                    <Text key={n} style={s.warn}>
-                      {n}
-                    </Text>
-                  ))}
-                {goal?.flagged.length ? (
-                  <Text style={s.hint}>{FLAG_NOTE}</Text>
-                ) : null}
-                {goal?.notices
-                  .filter((n) => noticeText[n])
-                  .map((n) => (
-                    <Text key={n} style={s.hint}>
-                      {noticeText[n]}
-                    </Text>
-                  ))}
-                <Text style={s.hint}>{ESTIMATE_DISCLAIMER}</Text>
-              </View>
+              <EstimateCard
+                targets={outcome.targets}
+                goal={goal as HealthGoal}
+                units={built.plan.units}
+              />
             ) : outcome && outcome.status !== "ok" ? (
               <Notice>{outcome.message}</Notice>
             ) : (
