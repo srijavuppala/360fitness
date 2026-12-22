@@ -391,3 +391,113 @@ test("demo mode keeps health answers like the server: checked, private and delet
   await demoApi.account.remove("made-up-pass");
   assert.ok(!(store.get("fitness360.demo.v1") ?? "").includes("Heart-related"));
 });
+
+const meal = {
+  date: "2026-12-08",
+  mealType: "lunch" as const,
+  name: "Rice and dal",
+  kcal: 450,
+  proteinG: 15,
+  carbsG: 70,
+  fatG: 8,
+};
+
+test("meal logging, good and bad cases: add, edit, remove, and refuse nonsense", async () => {
+  const { token } = await demoApi.auth.register({
+    name: "Mia",
+    email: "mia@example.com",
+    password: "made-up-pass",
+  });
+  setDemoToken(token);
+
+  // Good: it is added, shows in the day, and can be removed.
+  const added = await demoApi.meals.add(meal);
+  assert.equal((await demoApi.meals.onDay(meal.date)).length, 1);
+  await demoApi.meals.remove(added.id);
+  assert.equal((await demoApi.meals.onDay(meal.date)).length, 0);
+
+  // Bad: no name, negative or huge calories, a silly portion, a bad food id.
+  await assert.rejects(demoApi.meals.add({ ...meal, name: "  " }));
+  await assert.rejects(demoApi.meals.add({ ...meal, kcal: -5 }));
+  await assert.rejects(demoApi.meals.add({ ...meal, kcal: 9000 }));
+  await assert.rejects(demoApi.meals.add({ ...meal, servings: 50 }));
+  await assert.rejects(demoApi.meals.add({ ...meal, foodId: "Bad Id!" }));
+  assert.equal((await demoApi.meals.onDay(meal.date)).length, 0);
+
+  // Bad: removing a meal that isn't there.
+  await assert.rejects(demoApi.meals.remove("nope"));
+});
+
+test("train tab and diary: log, change and remove a workout, and find it by date", async () => {
+  const { token } = await demoApi.auth.register({
+    name: "Noor",
+    email: "noor@example.com",
+    password: "made-up-pass",
+  });
+  setDemoToken(token);
+
+  const log = await demoApi.workoutLogs.add({
+    date: "2026-12-09",
+    title: "Run",
+    minutes: 30,
+    source: "quick",
+    refId: null,
+    status: "done",
+  });
+  assert.equal(
+    (await demoApi.workoutLogs.inRange("2026-12-07", "2026-12-13")).length,
+    1,
+  );
+  // Outside the week: not listed.
+  assert.equal(
+    (await demoApi.workoutLogs.inRange("2026-12-14", "2026-12-20")).length,
+    0,
+  );
+  const changed = await demoApi.workoutLogs.update(log.id, { minutes: 45 });
+  assert.equal(changed.minutes, 45);
+
+  // Bad: change or remove one that doesn't exist.
+  await assert.rejects(demoApi.workoutLogs.update("nope", { minutes: 5 }));
+  await assert.rejects(demoApi.workoutLogs.remove("nope"));
+
+  await demoApi.workoutLogs.remove(log.id);
+  assert.equal((await demoApi.workoutLogs.history()).items.length, 0);
+});
+
+test("account deletion: a wrong password is refused, the right one deletes everything", async () => {
+  const { token } = await demoApi.auth.register({
+    name: "Omar",
+    email: "omar@example.com",
+    password: "made-up-pass",
+  });
+  setDemoToken(token);
+  await demoApi.meals.add(meal);
+
+  // Bad: wrong password. Nothing is deleted.
+  await assert.rejects(demoApi.account.remove("wrong-pass"));
+  assert.equal((await demoApi.meals.onDay(meal.date)).length, 1);
+
+  // Good: the right password deletes the account.
+  await demoApi.account.remove("made-up-pass");
+  setDemoToken(null);
+  await assert.rejects(
+    demoApi.auth.login({ email: "omar@example.com", password: "made-up-pass" }),
+  );
+});
+
+test("sign in: a wrong password and an unknown email are refused", async () => {
+  await demoApi.auth.register({
+    name: "Pia",
+    email: "pia@example.com",
+    password: "made-up-pass",
+  });
+  await assert.rejects(
+    demoApi.auth.login({ email: "pia@example.com", password: "nope-nope" }),
+  );
+  await assert.rejects(
+    demoApi.auth.login({
+      email: "nobody@example.com",
+      password: "made-up-pass",
+    }),
+  );
+});

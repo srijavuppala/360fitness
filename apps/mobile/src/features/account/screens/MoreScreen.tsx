@@ -153,6 +153,12 @@ export default function MoreScreen() {
       </Card>
 
       <Button
+        label="Privacy and your data"
+        kind="secondary"
+        icon="shield-checkmark-outline"
+        onPress={() => router.push("/privacy")}
+      />
+      <Button
         label="Sign out"
         kind="secondary"
         icon="log-out-outline"

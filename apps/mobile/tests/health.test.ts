@@ -26,6 +26,7 @@ import {
   goalLine,
   goalsAfterHealthChange,
   healthGoal,
+  KIDNEY_PROTEIN_G_PER_KG,
 } from "../src/features/health/logic/healthGoal";
 import {
   planTargets,
@@ -151,17 +152,25 @@ test("Prefer not to say gives the general estimate and says health isn't taken i
   assert.deepEqual(goal.outcome, general);
 });
 
-test("kidney: protein is flagged at the general value, and the goal keeps weight steady", () => {
+test("kidney: protein is set lower with no *, and the goal keeps weight steady", () => {
   const goal = healthGoal(plan, answers(KIDNEY), NOW);
-  assert.equal(goal.status, "CLINICIAN_DEFINED");
-  assert.deepEqual(goal.flagged, ["protein"]);
+  assert.equal(goal.status, "CONDITION_SENSITIVE");
+  assert.deepEqual(goal.flagged, []);
   assert.ok(goal.weightGoalBlocked);
   assert.ok(goal.notices.includes("kidney"));
   assert.equal(goal.outcome.status, "ok");
   if (goal.outcome.status !== "ok" || maintenance.status !== "ok") return;
   assert.equal(goal.outcome.targets.direction, "maintain");
   assert.equal(goal.outcome.targets.kcal, maintenance.targets.kcal);
-  assert.equal(goal.outcome.targets.proteinG, maintenance.targets.proteinG);
+  // 0.8 g for each kg of body weight, lower than the general 18% share.
+  assert.equal(
+    goal.outcome.targets.proteinG,
+    Math.round(KIDNEY_PROTEIN_G_PER_KG * plan.weightKg),
+  );
+  assert.ok(goal.outcome.targets.proteinG < maintenance.targets.proteinG);
+  // Calories and fat stay the same; carbs take the protein that was removed.
+  assert.equal(goal.outcome.targets.fatG, maintenance.targets.fatG);
+  assert.ok(goal.outcome.targets.carbsG > maintenance.targets.carbsG);
   assert.ok(goal.outcome.targets.notes.includes(WEIGHT_GOAL_BLOCKED_NOTE));
 });
 
@@ -173,13 +182,16 @@ test("diabetes: carbs are flagged and the weight goal stays", () => {
   assert.deepEqual(goal.outcome, general);
 });
 
-test("kidney and diabetes: both flagged, nothing averaged", () => {
+test("kidney and diabetes: protein is lowered, carbs are flagged, nothing averaged", () => {
   const goal = healthGoal(plan, answers(KIDNEY, DIABETES), NOW);
-  assert.equal(goal.status, "CLINICIAN_DEFINED");
-  assert.deepEqual(goal.flagged, ["protein", "carbs"]);
+  assert.equal(goal.status, "CONDITION_SENSITIVE");
+  assert.deepEqual(goal.flagged, ["carbs"]);
   assert.deepEqual(goal.notices, ["kidney", "sensitive"]);
   if (goal.outcome.status !== "ok" || maintenance.status !== "ok") return;
-  assert.equal(goal.outcome.targets.carbsG, maintenance.targets.carbsG);
+  assert.equal(
+    goal.outcome.targets.proteinG,
+    Math.round(KIDNEY_PROTEIN_G_PER_KG * plan.weightKg),
+  );
 });
 
 test("conditions without a rule for a number leave the numbers alone", () => {
@@ -249,10 +261,8 @@ const fromDoctor: Goals = {
 test("saved goals show the right line and flags, and a doctor's numbers are never flagged", () => {
   assert.match(goalLine(fromPlan, null) ?? "", /^Lose about/);
   assert.equal(goalLine(fromPlan, answers(KIDNEY)), "Keep your weight steady");
-  assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY, DIABETES)), [
-    "protein",
-    "carbs",
-  ]);
+  assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY, DIABETES)), ["carbs"]);
+  assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY)), []);
   assert.deepEqual(flaggedFor(fromDoctor, answers(KIDNEY, DIABETES)), []);
   assert.equal(goalLine(fromDoctor, answers(KIDNEY)), null);
 });
@@ -261,6 +271,10 @@ test("changing health answers works the goal out again, but leaves a doctor's nu
   if (general.status !== "ok" || maintenance.status !== "ok") return;
   const kidney = goalsAfterHealthChange(fromPlan, answers(KIDNEY), NOW);
   assert.equal(kidney?.kcal, maintenance.targets.kcal);
+  assert.equal(
+    kidney?.proteinG,
+    Math.round(KIDNEY_PROTEIN_G_PER_KG * plan.weightKg),
+  );
   assert.equal(kidney?.workoutsPerWeek, 4);
   assert.deepEqual(kidney?.plan, plan);
   const cleared = goalsAfterHealthChange(fromPlan, null, NOW);

@@ -15,6 +15,7 @@ import type { HealthAnswers, HealthProfile } from "../../../api/types";
 import { useLoader } from "../../../shared/hooks/useLoader";
 import { colors as c } from "../../../shared/ui/theme";
 import { CheckRow } from "../components/CheckRow";
+import { NoticeBox } from "../components/NoticeBox";
 import {
   answersFrom,
   conditionOptions,
@@ -126,7 +127,7 @@ function HealthForm({ initial }: { initial: HealthProfile | null }) {
       }
     >
       <Body>{HEALTH_INTRO}</Body>
-      <Body muted>{HEALTH_NOTICE}</Body>
+      <NoticeBox>{HEALTH_NOTICE}</NoticeBox>
       <Text style={s.heading} accessibilityRole="header">
         Do any of these apply to you?
       </Text>
@@ -156,7 +157,7 @@ function HealthForm({ initial }: { initial: HealthProfile | null }) {
           hint={`Up to ${OTHER_MAX_LENGTH} characters.`}
         />
       ) : null}
-      <Text style={s.hint}>{DEMO_MODE ? CONSENT_DEMO : CONSENT_SERVER}</Text>
+      <Text style={s.consent}>{DEMO_MODE ? CONSENT_DEMO : CONSENT_SERVER}</Text>
       {formError ? <Notice>{formError}</Notice> : null}
     </Sheet>
   );
@@ -170,6 +171,7 @@ const s = StyleSheet.create({
     color: c.muted,
     textTransform: "uppercase",
   },
+  consent: { fontSize: 12, color: c.muted, lineHeight: 17 },
   hint: { fontSize: 13, color: c.muted, lineHeight: 18 },
   error: { fontSize: 13, color: c.danger },
 });

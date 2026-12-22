@@ -53,6 +53,18 @@ export type User = {
   hasPassword?: boolean;
 };
 
+/** One line of "who opened or changed my record". */
+export type AccessEvent = {
+  at: string;
+  action: string;
+  target: string | null;
+  status: number | string;
+  by: string;
+};
+
+/** Everything stored about a person, as the download file holds it. */
+export type MyData = Record<string, unknown>;
+
 export type Goals = {
   kcal: number;
   proteinG: number;
@@ -66,6 +78,11 @@ export type Goals = {
    * them in (for example numbers from their doctor).
    */
   plan?: GoalPlan | null;
+  /**
+   * When the goal was last saved. Null until a new account saves its first
+   * goal, which is how the app knows to show onboarding.
+   */
+  updatedAt?: string | null;
 };
 
 export type Meal = {

@@ -42,8 +42,19 @@ export type HealthGoal = {
   weightGoalBlocked: boolean;
 };
 
+/**
+ * Protein for a kidney condition, grams per kg of body weight a day. A general
+ * product default, lower than the usual 18% share, and not medical advice. It
+ * needs a registered dietitian's sign-off before real patients rely on it.
+ */
+export const KIDNEY_PROTEIN_G_PER_KG = 0.8;
+
 export function blocksWeightGoal(context: HealthContext): boolean {
-  return context.clinicianDefined.length > 0 || context.conflicts.length > 0;
+  return (
+    context.clinicianDefined.length > 0 ||
+    context.conflicts.length > 0 ||
+    context.holdWeight
+  );
 }
 
 function statusOf(context: HealthContext): GoalStatus {
@@ -64,7 +75,10 @@ export function healthGoal(
   const context = evaluateHealthContext(health);
   const weightGoalBlocked = blocksWeightGoal(context);
   return {
-    outcome: planTargets(plan, now, { blockWeightGoal: weightGoalBlocked }),
+    outcome: planTargets(plan, now, {
+      blockWeightGoal: weightGoalBlocked,
+      proteinGPerKg: context.lowerProtein ? KIDNEY_PROTEIN_G_PER_KG : undefined,
+    }),
     status: statusOf(context),
     flagged: nutrients.filter((k) => context.impact[k] !== "UNAFFECTED"),
     notices: context.notices,

@@ -9,6 +9,7 @@ import {
   Title,
 } from "../../../shared/ui/components";
 import { DateSwitcher } from "../../../shared/ui/DateSwitcher";
+import { HealthCard } from "../components/HealthCard";
 import { MealsCard } from "../components/MealsCard";
 import { MoveCard } from "../components/MoveCard";
 import { NutritionCard } from "../../nutrition/components/NutritionCard";
@@ -46,6 +47,7 @@ export default function TodayScreen() {
       ) : (
         <>
           <NutritionCard summary={data.summary} health={data.health} />
+          <HealthCard health={data.health} />
           <MoveCard
             summary={data.summary}
             sessions={data.sessions}

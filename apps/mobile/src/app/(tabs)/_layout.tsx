@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "../../shared/ui/components";
 import { useSession } from "../../features/auth/session";
+import { useOnboardingGate } from "../../features/onboarding/useOnboardingGate";
 import { colors as c, shadow } from "../../shared/ui/theme";
 
 const tabs: { name: string; title: string; icon: IconName; on: IconName }[] = [
@@ -27,8 +28,12 @@ const tabs: { name: string; title: string; icon: IconName; on: IconName }[] = [
 export default function TabLayout() {
   const { ready, user } = useSession();
   const insets = useSafeAreaInsets();
+  const gate = useOnboardingGate(user?.id);
   if (!ready) return null;
   if (!user) return <Redirect href="/sign-in" />;
+  // A new account answers the onboarding questions before seeing Today.
+  if (gate.checking) return null;
+  if (gate.needs) return <Redirect href="/onboarding" />;
   const bottom = Math.max(insets.bottom, 10);
   return (
     <Tabs

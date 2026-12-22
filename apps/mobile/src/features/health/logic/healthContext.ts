@@ -27,13 +27,22 @@ export type NoticeKey =
 export type ConditionRule = {
   impacts: Partial<Record<NutrientKey, Exclude<Impact, "UNAFFECTED">>>;
   notice: NoticeKey;
+  /** The protein goal is set lower than the general share (see healthGoal). */
+  lowerProtein?: boolean;
+  /** Keep weight steady instead of aiming to lose or gain. */
+  holdWeight?: boolean;
 };
 
 export const conditionRules: Partial<Record<Condition, ConditionRule>> = {
-  // Protein needs differ before and during dialysis and depend on labs and
-  // treatment. The general estimate is shown and flagged; it is not a
-  // kidney-specific protein target.
-  [KIDNEY]: { impacts: { protein: "CLINICIAN_DEFINED" }, notice: "kidney" },
+  // Protein needs are usually lower with a kidney condition, so the protein
+  // goal is set lower and shown as a plain estimate (no "*"). Needs can be
+  // higher on dialysis, and the notice says so. Weight is kept steady.
+  [KIDNEY]: {
+    impacts: {},
+    notice: "kidney",
+    lowerProtein: true,
+    holdWeight: true,
+  },
   // Carbohydrate guidance depends on the care team's plan; no fixed low-carb
   // share is invented.
   [DIABETES]: {
@@ -62,6 +71,10 @@ export type HealthContext = {
   /** Nutrients two conditions classify differently. No number is chosen. */
   conflicts: NutrientKey[];
   notices: NoticeKey[];
+  /** A condition asks for a lower protein goal. */
+  lowerProtein: boolean;
+  /** A condition asks to keep weight steady. */
+  holdWeight: boolean;
 };
 
 export const nutrients: NutrientKey[] = [
@@ -143,5 +156,7 @@ export function evaluateHealthContext(
     clinicianDefined: of("CLINICIAN_DEFINED"),
     conflicts: merged.conflicts,
     notices: unique(notices),
+    lowerProtein: matched.some((c) => rules[c]?.lowerProtein),
+    holdWeight: matched.some((c) => rules[c]?.holdWeight),
   };
 }

@@ -2,14 +2,14 @@
 import type { NoticeKey } from "./healthContext";
 
 export const HEALTH_INTRO =
-  "Share any health conditions that may affect your nutrition. We use your answers only to decide how to show your daily goal.";
+  "Share any health conditions that may affect your nutrition. We use them only to set your daily goal.";
 
 export const HEALTH_NOTICE =
-  "Your goals are general estimates, not medical advice. If you have a health condition, check with your doctor or registered dietitian before changing what you eat.";
+  "Your goals are general estimates, not medical advice.";
 
 /** Truthful for each build: the server keeps answers, the demo doesn't. */
 export const CONSENT_SERVER =
-  "When you save, your answers are kept with your 360 Fitness account, encrypted, and used only to decide how to show your goal. They aren't shared with anyone or used for analytics. You can change or remove them here any time, and they're deleted with your account.";
+  "Your answers are kept encrypted in your fitness account and used only to set your goal. They aren't shared or used for analytics. You can change or remove them any time, and they're deleted with your account.";
 export const CONSENT_DEMO =
   "This is a demo, so your answers stay in this browser on this device and aren't sent anywhere. Use made-up answers only. You can change or remove them here any time.";
 
@@ -19,7 +19,7 @@ export const FLAG_NOTE =
 
 export const noticeText: Record<NoticeKey, string> = {
   kidney:
-    "A kidney condition can change how much protein is right for you. Protein is marked * for your care team to check, and the goal keeps your weight steady instead of aiming to lose or gain. If your kidney care team gave you numbers, choose “Use my doctor’s numbers”.",
+    "Because of a kidney condition, your protein goal is set lower than usual, at about 0.8 g for each kg of your body weight. This is a general estimate, and needs can be higher, for example on dialysis, so please check it with your care team. The goal also keeps your weight steady instead of aiming to lose or gain. If your care team gave you numbers, choose “Use my doctor’s numbers”.",
   sensitive:
     "Because of a condition you shared, some targets may need a personal value. They’re marked *. This is a general starting estimate, so please check it with your doctor or registered dietitian.",
   "general-condition":

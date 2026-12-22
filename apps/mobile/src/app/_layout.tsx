@@ -59,6 +59,10 @@ export default function RootLayout() {
           >
             <Stack.Screen name="index" />
             <Stack.Screen name="sign-in" />
+            <Stack.Screen
+              name="onboarding"
+              options={{ gestureEnabled: false }}
+            />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="add-food" options={{ presentation: "modal" }} />
             <Stack.Screen name="goals" options={{ presentation: "modal" }} />
@@ -71,6 +75,7 @@ export default function RootLayout() {
               name="create-workout"
               options={{ presentation: "modal" }}
             />
+            <Stack.Screen name="privacy" options={{ presentation: "modal" }} />
             <Stack.Screen name="account" options={{ presentation: "modal" }} />
             <Stack.Screen name="workout/[id]" />
             <Stack.Screen name="history" />

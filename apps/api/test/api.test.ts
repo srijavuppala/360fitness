@@ -101,6 +101,8 @@ describe("goals, meals and summary", () => {
     const token = await signUp("goals@example.com");
     const goals = await call("GET", "/goals", { token });
     assert.equal(goals.body.kcal, 2000);
+    // Never saved: the app uses this to show onboarding first.
+    assert.equal(goals.body.updatedAt, null);
     const saved = await call("PUT", "/goals", {
       token,
       body: {
@@ -116,6 +118,56 @@ describe("goals, meals and summary", () => {
     assert.equal(saved.body.workoutsPerWeek, 4);
     assert.equal(saved.body.note, "Set with Dr. Rao");
     assert.equal(saved.body.plan, null);
+    // After the first save, onboarding is over.
+    assert.ok(saved.body.updatedAt);
+  });
+
+  it("a returning person skips onboarding and keeps their goal and health answers", async () => {
+    const email = "returning@example.com";
+    const first = await signUp(email);
+    // New account: onboarding is next.
+    assert.equal(
+      (await call("GET", "/goals", { token: first })).body.updatedAt,
+      null,
+    );
+
+    // They finish onboarding: health answers, then the goal.
+    const health = await call("PUT", "/me/health", {
+      token: first,
+      body: { conditions: ["Diabetes (Type 1 / Type 2)"] },
+    });
+    assert.equal(health.status, 200);
+    const saved = await call("PUT", "/goals", {
+      token: first,
+      body: {
+        kcal: 1700,
+        proteinG: 90,
+        carbsG: 200,
+        fatG: 60,
+        workoutsPerWeek: 3,
+        note: null,
+      },
+    });
+    assert.equal(saved.status, 200);
+
+    // They sign out. The old session no longer works.
+    assert.equal(
+      (await call("POST", "/auth/logout", { token: first })).status,
+      204,
+    );
+    assert.equal((await call("GET", "/goals", { token: first })).status, 401);
+
+    // They sign in again and everything is still there, so no onboarding.
+    const login = await call("POST", "/auth/login", {
+      body: { email, password: "correct horse" },
+    });
+    assert.equal(login.status, 200);
+    const token = login.body.token as string;
+    const goals = await call("GET", "/goals", { token });
+    assert.equal(goals.body.kcal, 1700);
+    assert.ok(goals.body.updatedAt);
+    const again = await call("GET", "/me/health", { token });
+    assert.deepEqual(again.body.conditions, ["Diabetes (Type 1 / Type 2)"]);
   });
 
   it("keeps the plan behind a worked-out goal and refuses odd plans", async () => {
@@ -341,7 +393,10 @@ describe("workouts", () => {
     });
     assert.equal(created.status, 201);
     assert.equal(created.body.exercises.length, 2);
-    assert.equal((await call("GET", "/workouts", { token })).body.items.length, 1);
+    assert.equal(
+      (await call("GET", "/workouts", { token })).body.items.length,
+      1,
+    );
 
     const planned = await call("POST", "/workout-logs", {
       token,

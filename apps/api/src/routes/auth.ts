@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router } from "express";
 import type { AppContext } from "../context.ts";
-import { DEFAULT_GOALS, type Row } from "../mappers.ts";
+import type { Row } from "../mappers.ts";
 import {
   createSession,
   deleteSession,
@@ -38,19 +38,8 @@ export function authRoutes(ctx: AppContext) {
       hashPassword(body.password),
       createdAt,
     );
-    const g = DEFAULT_GOALS;
-    db.prepare(
-      "INSERT INTO goals (user_id, kcal, protein_g, carbs_g, fat_g, workouts_per_week, note, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run(
-      id,
-      g.kcal,
-      g.proteinG,
-      g.carbsG,
-      g.fatG,
-      g.workoutsPerWeek,
-      null,
-      createdAt,
-    );
+    // No goals row yet: the app asks onboarding questions first, and the
+    // first saved goal is what ends onboarding (GET /goals has updatedAt: null).
     audit({
       actorId: id,
       subjectId: id,

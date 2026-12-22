@@ -25,7 +25,7 @@ import {
   kgToLb,
   lbToKg,
   limits,
-  paces,
+  choosablePaces,
   paceText,
   startingPlan,
   targetFor,
@@ -308,7 +308,7 @@ function GoalsForm({
               )}
               <Text style={s.label}>How fast?</Text>
               <View style={s.wrap}>
-                {paces.map((p, i) => (
+                {choosablePaces.map((p, i) => (
                   <Chip
                     key={p}
                     label={`${paceNames[i]} · ${paceText(p, plan.units)}`}

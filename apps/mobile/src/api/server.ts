@@ -8,6 +8,8 @@ import type {
   Meal,
   RecentFood,
   SavedWorkout,
+  AccessEvent,
+  MyData,
   Summary,
   User,
   WorkoutLog,
@@ -26,6 +28,9 @@ export function createServerApi(request: Client): Api {
       me: () => request<User>("GET", "/me"),
       update: (body) => request<User>("PATCH", "/me", body),
       remove: (password) => request<void>("DELETE", "/me", { password }),
+      exportData: () => request<MyData>("GET", "/me/export"),
+      activity: (req) =>
+        request<Page<AccessEvent>>("GET", `/me/audit${pageQuery(req)}`),
     },
     goals: {
       get: () => request<Goals>("GET", "/goals"),

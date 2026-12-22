@@ -30,6 +30,8 @@ import type {
   NewMeal,
   RecentFood,
   SavedWorkout,
+  AccessEvent,
+  MyData,
   Summary,
   User,
   WorkoutLog,
@@ -271,6 +273,7 @@ export function sampleData(day: string = today()): Owned {
       workoutsPerWeek: 3,
       note: null,
       plan,
+      updatedAt: new Date().toISOString(),
     },
     meals,
     workouts: [],
@@ -434,6 +437,27 @@ export const demoApi: Api = {
       return done(publicUser(user));
     },
 
+    exportData() {
+      const { user, data } = me();
+      const strip = <T extends { createdAt?: string }>(x: T) => {
+        const { createdAt: _c, ...rest } = x;
+        return rest;
+      };
+      const out: MyData = {
+        exportedAt: new Date().toISOString(),
+        account: publicUser(user),
+        goals: data.goals,
+        health: data.health ?? null,
+        meals: data.meals.map(strip),
+        workouts: data.workouts.map(strip),
+        workoutLogs: data.logs.map(strip),
+      };
+      return done(out);
+    },
+
+    // The demo has no other people or server, so nobody else opens a record.
+    activity: () => done({ items: [] as AccessEvent[], nextCursor: null }),
+
     async remove(password) {
       const { user } = me();
       const ok = user.pwHash
@@ -459,7 +483,11 @@ export const demoApi: Api = {
       const { data } = me();
       const problem = goalsProblem(body);
       if (problem) return Promise.reject(problem);
-      data.goals = { ...body, plan: body.plan ?? null };
+      data.goals = {
+        ...body,
+        plan: body.plan ?? null,
+        updatedAt: new Date().toISOString(),
+      };
       save();
       return done({ ...data.goals });
     },
@@ -602,6 +630,8 @@ export const demoApi: Api = {
 
     remove(mealId) {
       const { data } = me();
+      if (!data.meals.some((m) => m.id === mealId))
+        return Promise.reject(fail(404, "That meal was not found."));
       data.meals = data.meals.filter((m) => m.id !== mealId);
       save();
       return done(undefined);
@@ -635,6 +665,8 @@ export const demoApi: Api = {
 
     remove(workoutId) {
       const { data } = me();
+      if (!data.workouts.some((w) => w.id === workoutId))
+        return Promise.reject(fail(404, "That workout was not found."));
       data.workouts = data.workouts.filter((w) => w.id !== workoutId);
       save();
       return done(undefined);
@@ -684,6 +716,8 @@ export const demoApi: Api = {
 
     remove(logId) {
       const { data } = me();
+      if (!data.logs.some((l) => l.id === logId))
+        return Promise.reject(fail(404, "That workout was not found."));
       data.logs = data.logs.filter((l) => l.id !== logId);
       save();
       return done(undefined);

@@ -11,6 +11,8 @@ import type {
   NewMeal,
   RecentFood,
   SavedWorkout,
+  AccessEvent,
+  MyData,
   Summary,
   User,
   WorkoutLog,
@@ -41,6 +43,10 @@ export type Api = {
     me(): Promise<User>;
     update(body: { name: string }): Promise<User>;
     remove(password: string): Promise<void>;
+    /** Everything stored about this person, to download. */
+    exportData(): Promise<MyData>;
+    /** Who opened or changed this person's record, newest first. */
+    activity(req?: PageRequest): Promise<Page<AccessEvent>>;
   };
   goals: {
     get(): Promise<Goals>;

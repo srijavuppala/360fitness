@@ -22,6 +22,8 @@ export type Activity = ActivityLevel;
 
 export const FORMULA_VERSION = "DRI_EER_2023_v1";
 export const paces = [0.25, 0.5, 0.75] as const satisfies readonly Pace[];
+/** The paces a person can pick today (0.75 still reads from older goals). */
+export const choosablePaces = [0.25, 0.5] as const satisfies readonly Pace[];
 
 export type PlanTargets = {
   kcal: number;
@@ -142,6 +144,11 @@ export type PlanOptions = {
    * condition means some needs should be set by the person's care team.
    */
   blockWeightGoal?: boolean;
+  /**
+   * Set protein from body weight (grams per kg) instead of the general 18%
+   * share. Fat stays at 30% of calories and carbs take the rest.
+   */
+  proteinGPerKg?: number;
 };
 
 export const WEIGHT_GOAL_BLOCKED_NOTE =
@@ -241,13 +248,19 @@ export function planTargets(
       "Your target weight is below a typical healthy range for your height. Talk it over with your doctor.",
     );
 
+  // Grams come from the unrounded energy; only the display is rounded.
+  const proteinGrams = options.proteinGPerKg
+    ? options.proteinGPerKg * plan.weightKg
+    : (energy * PROTEIN_SHARE) / 4;
+  const carbGrams = options.proteinGPerKg
+    ? (energy - proteinGrams * 4 - energy * FAT_SHARE) / 4
+    : (energy * CARB_SHARE) / 4;
   return {
     status: "ok",
     targets: {
       kcal: Math.round(energy),
-      // Grams come from the unrounded energy; only the display is rounded.
-      proteinG: Math.round((energy * PROTEIN_SHARE) / 4),
-      carbsG: Math.round((energy * CARB_SHARE) / 4),
+      proteinG: Math.round(proteinGrams),
+      carbsG: Math.round(carbGrams),
       fatG: Math.round((energy * FAT_SHARE) / 9),
       fiberG: Math.round((energy * FIBER_G_PER_1000_KCAL) / 1000),
       maintenance: Math.round(maintenance),
