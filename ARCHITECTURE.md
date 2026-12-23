@@ -117,10 +117,16 @@ Any list that can grow without limit is paged, on both sides, the same way:
 - In the app, the demo pages the same way with `paginate()`, and food search
   shows 12 results at a time with "Show more".
 
+## Engineering docs
+
+Requirements, data model, testing and how to run it (with or without
+Docker) are in [docs/engineering](docs/engineering/README.md).
+
 ## Checks
 
 ```bash
-cd apps/api && npm run check      # types and tests
-cd apps/mobile && npm run check   # types, lint and tests
+cd apps/api && npm run check      # types, formatting, tests with coverage
+cd apps/mobile && npm run check   # types, lint, tests with coverage
 cd apps/mobile && npm run format:check
+docker compose up --build -d      # the API in Docker; see docs/engineering/running.md
 ```

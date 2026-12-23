@@ -43,3 +43,33 @@ jobs:
           cache-dependency-path: apps/api/package-lock.json
       - run: npm ci
       - run: npm run check
+
+  docker:
+    name: API in Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and start the API
+        run: docker compose up --build -d
+      - name: Wait until the health check passes
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/health; then exit 0; fi
+            sleep 2
+          done
+          echo "The API never became healthy."
+          exit 1
+      - name: Create the database with sample data
+        run: docker compose exec -T api npm run seed
+      - name: Sign in as the demo account
+        run: |
+          curl -fsS -o /dev/null -X POST http://localhost:4000/auth/login \
+            -H 'content-type: application/json' \
+            -d '{"email":"demo@example.com","password":"demo-password-360"}'
+      - name: Show the API's log
+        if: always()
+        run: docker compose logs api
+      - name: Stop and remove the data volume
+        if: always()
+        run: docker compose down -v

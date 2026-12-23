@@ -8,9 +8,26 @@ own account.
 
 ```bash
 npm install
+npm run seed    # creates the database with a demo account and a sample week
 npm run dev     # restarts on change
 npm start       # without the watcher
 ```
+
+Or in Docker, from the repo root: `docker compose up --build -d`, then
+`docker compose exec api npm run seed`. Full steps, checks and
+troubleshooting: [docs/engineering/running.md](../../docs/engineering/running.md).
+
+## Test
+
+```bash
+npm test                  # unit and integration
+npm run test:unit         # test/unit: encryption, keys, passwords, input rules
+npm run test:integration  # test/integration: the real app over HTTP
+npm run test:coverage     # fails under 95% lines, 85% branches, 90% functions
+npm run check             # types, formatting, tests with coverage
+```
+
+See [docs/engineering/testing.md](../../docs/engineering/testing.md).
 
 Settings, all optional (see `.env.example`):
 
@@ -34,12 +51,13 @@ npm run set-role -- doctor@clinic.example clinician
 
 ## Endpoints
 
-All but `/health`, `/auth/register` and `/auth/login` need
+All but `/`, `/health`, `/auth/register` and `/auth/login` need
 `Authorization: Bearer <token>`. Every query is scoped to that account.
 
 | Method and path                                                         | Purpose                                    |
 | ----------------------------------------------------------------------- | ------------------------------------------ |
-| `GET /health`                                                           | Liveness check                             |
+| `GET /health`                                                           | Health and database check (503 if down)    |
+| `GET /`                                                                 | Name and version                           |
 | `POST /auth/register`, `POST /auth/login`                               | Returns `{ token, user }`                  |
 | `POST /auth/logout`                                                     | Ends this sign-in                          |
 | `GET /me`, `PATCH /me`, `DELETE /me`                                    | Profile; delete needs the password         |

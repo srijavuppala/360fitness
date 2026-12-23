@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { createApp, weekOf } from "../src/app.ts";
-import { openDb } from "../src/db.ts";
+import { createApp, weekOf } from "../../src/app.ts";
+import { openDb } from "../../src/db.ts";
 
 const db = openDb(":memory:");
 const server = createApp(db, { authLimit: 1000 }).listen(0);
