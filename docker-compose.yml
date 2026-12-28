@@ -1,0 +1,34 @@
+# Runs the 360 Fitness API and its SQLite database in Docker.
+#
+#   cp docker/.env.example .env      # optional, for your own settings
+#   docker compose up --build -d     # start
+#   docker compose exec api npm run seed   # add a demo account and sample week
+#   curl http://localhost:4000/health
+#   docker compose down              # stop (the data volume stays)
+#   docker compose down -v           # stop and delete the data
+#
+# The mobile app isn't containerized: run it with Expo (apps/mobile) and point
+# EXPO_PUBLIC_API_URL at this API.
+services:
+  api:
+    build: ./apps/api
+    image: fitness360-api
+    container_name: fitness360-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-4000}:4000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_FILE: /data/360fitness.db
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      REQUIRE_HTTPS: ${REQUIRE_HTTPS:-}
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-15}
+      SESSION_MAX_HOURS: ${SESSION_MAX_HOURS:-12}
+      # Docker's port mapping reaches the API through the bridge network.
+      TRUST_PROXY: loopback
+    volumes:
+      - api-data:/data
+
+volumes:
+  api-data:

@@ -1,198 +1,285 @@
-import { strict as assert } from "node:assert";
+import assert from "node:assert/strict";
 import { test } from "node:test";
-import { completeProfileAnswers, initialState } from "../src/domain/fixtures";
+import type { Goals, HealthAnswers } from "../src/api/types";
 import {
+  answersFrom,
+  checkHealthAnswers,
   conditionOptions,
-  draftFromHealth,
-  HealthDraft,
-  healthFromDraft,
-  parseClinicianProtein,
+  conditionsLine,
+  DIABETES,
+  HealthInputError,
+  KIDNEY,
+  NONE,
+  OTHER_CONDITION,
+  PREFER_NOT,
   toggleCondition,
-  validateHealthProfile,
-} from "../src/domain/health";
-import { parseSavedState } from "../src/domain/meals";
-import { saveProfile } from "../src/domain/profile";
+} from "../src/features/health/logic/health";
+import {
+  conditionRules,
+  evaluateHealthContext,
+  mergeConditionRules,
+  type ConditionRule,
+} from "../src/features/health/logic/healthContext";
+import { noticeText } from "../src/features/health/logic/healthCopy";
+import {
+  flaggedFor,
+  goalLine,
+  goalsAfterHealthChange,
+  healthGoal,
+  KIDNEY_PROTEIN_G_PER_KG,
+} from "../src/features/health/logic/healthGoal";
+import {
+  planTargets,
+  WEIGHT_GOAL_BLOCKED_NOTE,
+  type GoalPlan,
+} from "../src/features/nutrition/logic/targets";
 
-const NOW = new Date("2026-11-17T10:00:00.000Z");
-const empty = (): HealthDraft => draftFromHealth(undefined);
+const NOW = new Date(2026, 11, 7, 12);
+const plan: GoalPlan = {
+  direction: "lose",
+  sex: "female",
+  ageYears: 45,
+  heightCm: 165,
+  weightKg: 82,
+  targetWeightKg: 72,
+  activity: "light",
+  pace: 0.5,
+  units: "us",
+};
+const answers = (
+  ...conditions: HealthAnswers["conditions"]
+): HealthAnswers => ({
+  conditions,
+  conditionOther: null,
+});
+const general = planTargets(plan, NOW);
+const maintenance = planTargets({ ...plan, direction: "maintain" }, NOW);
+assert.equal(general.status, "ok");
+assert.equal(maintenance.status, "ok");
 
-test("selecting no conditions or skipping leaves nothing to store", () => {
-  // Skipping never writes health data: the state simply has no `health`.
-  const state = saveProfile(initialState(), completeProfileAnswers);
-  assert.equal(state.health, undefined);
-  // An empty form stores consent only, with no answers.
-  const health = healthFromDraft(empty(), undefined, NOW);
-  assert.equal(health.conditions, undefined);
-  assert.equal(health.consentGivenAt, NOW.toISOString());
+test("picking None or Prefer not to say clears the other answers, and the other way round", () => {
+  let picked = toggleCondition([], KIDNEY);
+  picked = toggleCondition(picked, DIABETES);
+  assert.deepEqual(picked, [KIDNEY, DIABETES]);
+  assert.deepEqual(toggleCondition(picked, NONE), [NONE]);
+  assert.deepEqual(toggleCondition([NONE], KIDNEY), [KIDNEY]);
+  assert.deepEqual(toggleCondition([NONE], PREFER_NOT), [PREFER_NOT]);
+  assert.deepEqual(toggleCondition([KIDNEY], KIDNEY), []);
 });
 
-test("one and several conditions can be selected and deselected", () => {
-  let selected = toggleCondition([], "Kidney-related condition");
-  assert.deepEqual(selected, ["Kidney-related condition"]);
-  selected = toggleCondition(selected, "Thyroid-related condition");
-  assert.deepEqual(selected, [
-    "Kidney-related condition",
-    "Thyroid-related condition",
-  ]);
-  selected = toggleCondition(selected, "Kidney-related condition");
-  assert.deepEqual(selected, ["Thyroid-related condition"]);
-});
-
-test("None of the above and Prefer not to disclose are mutually exclusive", () => {
-  const some = toggleCondition([], "Diabetes (Type 1 / Type 2)");
-  assert.deepEqual(toggleCondition(some, "None of the above"), [
-    "None of the above",
-  ]);
-  assert.deepEqual(toggleCondition(some, "Prefer not to disclose"), [
-    "Prefer not to disclose",
-  ]);
-  assert.deepEqual(
-    toggleCondition(["Prefer not to disclose"], "None of the above"),
-    ["None of the above"],
-  );
-  // Picking a real condition clears an exclusive choice.
-  assert.deepEqual(
-    toggleCondition(["None of the above"], "Heart-related condition"),
-    ["Heart-related condition"],
-  );
-  assert.equal(conditionOptions.length, 9);
-});
-
-test("Other keeps an optional short note only while Other is selected", () => {
-  const draft: HealthDraft = {
-    ...empty(),
-    conditions: ["Other health condition"],
-    conditionOther: "  Gout  ",
-  };
-  assert.equal(healthFromDraft(draft, undefined, NOW).conditionOther, "Gout");
-  const noNote = healthFromDraft({ ...draft, conditionOther: "" }, undefined, NOW);
-  assert.equal(noNote.conditionOther, undefined);
-  const dropped = healthFromDraft(
-    { ...draft, conditions: ["Heart-related condition"] },
-    undefined,
-    NOW,
-  );
-  assert.equal(dropped.conditionOther, undefined);
-});
-
-test("restriction notes are kept only when the answer is Yes", () => {
-  const base: HealthDraft = {
-    ...empty(),
-    dietaryRestrictions: "Yes",
-    dietaryRestrictionsNote: "Low salt",
-    professionalGuidance: "No",
-    professionalGuidanceNote: "stale",
-  };
-  const health = healthFromDraft(base, undefined, NOW);
-  assert.equal(health.dietaryRestrictionsNote, "Low salt");
-  assert.equal(health.professionalGuidance, "No");
-  assert.equal(health.professionalGuidanceNote, undefined);
-});
-
-test("editing keeps the original consent time and updates the rest", () => {
-  const first = healthFromDraft(
-    { ...empty(), conditions: ["Prefer not to disclose"] },
-    undefined,
-    NOW,
-  );
-  const later = new Date("2026-12-01T10:00:00.000Z");
-  const edited = healthFromDraft(
-    { ...draftFromHealth(first), conditions: ["None of the above"] },
-    first,
-    later,
-  );
-  assert.equal(edited.consentGivenAt, first.consentGivenAt);
-  assert.equal(edited.updatedAt, later.toISOString());
-  assert.deepEqual(edited.conditions, ["None of the above"]);
-});
-
-test("a clinician protein value is whole grams and only kept for kidney", () => {
-  assert.equal(parseClinicianProtein("55"), 55);
-  for (const bad of ["", "0", "-5", "5.5", "abc", "501", "1e2"])
-    assert.equal(parseClinicianProtein(bad), null, bad);
-  const draft: HealthDraft = {
-    ...empty(),
-    conditions: ["Kidney-related condition"],
-    clinicianProtein: "55",
-    clinicianSource: "Dr Rao",
-  };
-  // A clinician value must say who gave it.
-  assert.throws(() =>
-    healthFromDraft({ ...draft, clinicianSource: "" }, undefined, NOW),
-  );
-  const kept = healthFromDraft(draft, undefined, NOW);
-  assert.deepEqual(kept.clinicianProtein, {
-    grams: 55,
-    enteredAt: NOW.toISOString(),
-    source: "Dr Rao",
+test("the note is kept only with Other, trimmed, and answers keep the list order", () => {
+  assert.deepEqual(answersFrom([OTHER_CONDITION, KIDNEY], "  Gout "), {
+    conditions: [KIDNEY, OTHER_CONDITION],
+    conditionOther: "Gout",
   });
-  // Same value on re-save keeps the original entry time.
-  const again = healthFromDraft(draft, kept, new Date("2027-01-01"));
-  assert.equal(again.clinicianProtein?.enteredAt, NOW.toISOString());
-  // Deselecting kidney drops it.
-  const dropped = healthFromDraft(
-    { ...draft, conditions: ["Heart-related condition"] },
-    kept,
-    NOW,
-  );
-  assert.equal(dropped.clinicianProtein, undefined);
-  assert.throws(() =>
-    healthFromDraft({ ...draft, clinicianProtein: "5.5" }, undefined, NOW),
+  assert.deepEqual(answersFrom([KIDNEY], "Gout"), answers(KIDNEY));
+  assert.deepEqual(
+    answersFrom([OTHER_CONDITION], "   "),
+    answers(OTHER_CONDITION),
   );
 });
 
-test("invalid health data is rejected without echoing what was entered", () => {
-  const valid = healthFromDraft(
-    { ...empty(), conditions: ["Kidney-related condition"] },
-    undefined,
-    NOW,
+test("answers are checked like the server, and errors never repeat them", () => {
+  assert.deepEqual(
+    checkHealthAnswers({
+      conditions: [OTHER_CONDITION],
+      conditionOther: " Gout ",
+    }),
+    { conditions: [OTHER_CONDITION], conditionOther: "Gout" },
   );
   const bad: unknown[] = [
-    { ...valid, extra: "SECRET-DIAGNOSIS" },
-    { ...valid, conditions: ["SECRET-DIAGNOSIS"] },
-    { ...valid, conditions: ["None of the above", "Heart-related condition"] },
-    { ...valid, conditionOther: "SECRET-DIAGNOSIS" },
-    { ...valid, dietaryRestrictionsNote: "SECRET-DIAGNOSIS" },
-    { ...valid, clinicianProtein: { grams: 9999, enteredAt: valid.updatedAt } },
-    { ...valid, version: 2 },
     null,
+    [],
+    { conditions: [] },
+    { conditions: [NONE, KIDNEY] },
+    { conditions: [KIDNEY, KIDNEY] },
+    { conditions: [KIDNEY], conditionOther: "Gout" },
+    { conditions: [OTHER_CONDITION], conditionOther: "x".repeat(101) },
+    { conditions: [OTHER_CONDITION], conditionOther: "  " },
+    { conditions: [NONE], extra: true },
+    { conditions: ["Secret rare syndrome"] },
   ];
   for (const value of bad)
     assert.throws(
-      () => validateHealthProfile(value),
-      (error: Error) => {
-        assert.doesNotMatch(error.message, /SECRET/);
-        return true;
-      },
+      () => checkHealthAnswers(value),
+      (e: unknown) =>
+        e instanceof HealthInputError &&
+        !e.message.includes("Secret") &&
+        !e.message.includes("Gout"),
     );
 });
 
-test("existing saved state without health still opens unchanged", () => {
-  const old = saveProfile(
-    { ...initialState(), onboarding: "complete" },
-    completeProfileAnswers,
+test("a one-line summary for the More tab and the goal screen", () => {
+  assert.equal(conditionsLine(null), "Not shared");
+  assert.equal(conditionsLine(answers(NONE)), "None");
+  assert.equal(conditionsLine(answers(PREFER_NOT)), "Prefer not to say");
+  assert.equal(
+    conditionsLine(answers(KIDNEY, DIABETES, OTHER_CONDITION)),
+    "Kidney, Diabetes and Other",
   );
-  const parsed = parseSavedState(JSON.stringify(old));
-  assert.equal(parsed.health, undefined);
-  assert.deepEqual(parsed, old);
 });
 
-test("saved health round-trips, and an unreadable copy is dropped, not fatal", () => {
-  const health = healthFromDraft(
-    { ...empty(), conditions: ["Liver-related condition"] },
-    undefined,
-    NOW,
-  );
-  const state = { ...initialState(), health };
-  assert.deepEqual(parseSavedState(JSON.stringify(state)).health, health);
-  const corrupt = { ...state, health: { ...health, conditions: ["nope"] } };
-  const parsed = parseSavedState(JSON.stringify(corrupt));
-  assert.equal(parsed.health, undefined);
-  assert.equal(parsed.onboarding, "welcome");
+test("every condition but None and Prefer not to say has a rule and a notice", () => {
+  for (const c of conditionOptions) {
+    if (c === NONE || c === PREFER_NOT)
+      assert.equal(conditionRules[c], undefined);
+    else if (conditionRules[c]!.notice !== "general-condition")
+      assert.ok(noticeText[conditionRules[c]!.notice]);
+  }
 });
 
-test("saving the profile keeps existing health information", () => {
-  const health = healthFromDraft(empty(), undefined, NOW);
-  const next = saveProfile({ ...initialState(), health }, completeProfileAnswers);
-  assert.deepEqual(next.health, health);
+test("no health answers: a general estimate, not read as 'no conditions'", () => {
+  const goal = healthGoal(plan, null, NOW);
+  assert.equal(goal.status, "GENERAL_ESTIMATE");
+  assert.equal(goal.assessment, "NOT_ASSESSED");
+  assert.deepEqual(goal.notices, ["unknown"]);
+  assert.deepEqual(goal.flagged, []);
+  assert.deepEqual(goal.outcome, general);
+});
+
+test("None of the above gives the general estimate with no notice", () => {
+  const goal = healthGoal(plan, answers(NONE), NOW);
+  assert.equal(goal.status, "GENERAL_ESTIMATE");
+  assert.equal(goal.assessment, "NO_CONDITIONS_DECLARED");
+  assert.deepEqual(goal.notices, []);
+  assert.deepEqual(goal.outcome, general);
+});
+
+test("Prefer not to say gives the general estimate and says health isn't taken into account", () => {
+  const goal = healthGoal(plan, answers(PREFER_NOT), NOW);
+  assert.equal(goal.status, "GENERAL_ESTIMATE");
+  assert.equal(goal.assessment, "UNDETERMINED");
+  assert.deepEqual(goal.notices, ["unknown"]);
+  assert.deepEqual(goal.outcome, general);
+});
+
+test("kidney: protein is set lower with no *, and the goal keeps weight steady", () => {
+  const goal = healthGoal(plan, answers(KIDNEY), NOW);
+  assert.equal(goal.status, "CONDITION_SENSITIVE");
+  assert.deepEqual(goal.flagged, []);
+  assert.ok(goal.weightGoalBlocked);
+  assert.ok(goal.notices.includes("kidney"));
+  assert.equal(goal.outcome.status, "ok");
+  if (goal.outcome.status !== "ok" || maintenance.status !== "ok") return;
+  assert.equal(goal.outcome.targets.direction, "maintain");
+  assert.equal(goal.outcome.targets.kcal, maintenance.targets.kcal);
+  // 0.8 g for each kg of body weight, lower than the general 18% share.
+  assert.equal(
+    goal.outcome.targets.proteinG,
+    Math.round(KIDNEY_PROTEIN_G_PER_KG * plan.weightKg),
+  );
+  assert.ok(goal.outcome.targets.proteinG < maintenance.targets.proteinG);
+  // Calories and fat stay the same; carbs take the protein that was removed.
+  assert.equal(goal.outcome.targets.fatG, maintenance.targets.fatG);
+  assert.ok(goal.outcome.targets.carbsG > maintenance.targets.carbsG);
+  assert.ok(goal.outcome.targets.notes.includes(WEIGHT_GOAL_BLOCKED_NOTE));
+});
+
+test("diabetes: the usual numbers are shown with a note, and the weight goal stays", () => {
+  const goal = healthGoal(plan, answers(DIABETES), NOW);
+  assert.equal(goal.status, "CONDITION_SENSITIVE");
+  assert.deepEqual(goal.flagged, []);
+  assert.deepEqual(goal.notices, ["sensitive"]);
+  assert.equal(goal.weightGoalBlocked, false);
+  assert.deepEqual(goal.outcome, general);
+});
+
+test("kidney and diabetes: protein is lowered, nothing is flagged", () => {
+  const goal = healthGoal(plan, answers(KIDNEY, DIABETES), NOW);
+  assert.equal(goal.status, "CONDITION_SENSITIVE");
+  assert.deepEqual(goal.flagged, []);
+  assert.deepEqual(goal.notices, ["kidney", "sensitive"]);
+  if (goal.outcome.status !== "ok" || maintenance.status !== "ok") return;
+  assert.equal(
+    goal.outcome.targets.proteinG,
+    Math.round(KIDNEY_PROTEIN_G_PER_KG * plan.weightKg),
+  );
+});
+
+test("conditions without a rule for a number leave the numbers alone", () => {
+  for (const c of [
+    "High blood pressure (Hypertension)",
+    "Liver-related condition",
+    "Thyroid-related condition",
+    "Heart-related condition",
+    OTHER_CONDITION,
+  ] as const) {
+    const goal = healthGoal(plan, answers(c), NOW);
+    assert.equal(goal.status, "CONDITION_SENSITIVE");
+    assert.deepEqual(goal.flagged, []);
+    assert.deepEqual(goal.notices, ["general-condition"]);
+    assert.deepEqual(goal.outcome, general);
+  }
+});
+
+test("rules that disagree on a nutrient are a conflict, left to the care team", () => {
+  const a: ConditionRule = {
+    impacts: { fat: "CONDITION_SENSITIVE" },
+    notice: "sensitive",
+  };
+  const b: ConditionRule = {
+    impacts: { fat: "CLINICIAN_DEFINED" },
+    notice: "kidney",
+  };
+  const merged = mergeConditionRules([a, b]);
+  assert.deepEqual(merged.conflicts, ["fat"]);
+  assert.equal(merged.impact.fat, "CLINICIAN_DEFINED");
+  assert.ok(merged.notices.includes("conflict"));
+  const context = evaluateHealthContext(answers(KIDNEY, DIABETES), {
+    [KIDNEY]: a,
+    [DIABETES]: b,
+  });
+  assert.deepEqual(context.conflicts, ["fat"]);
+  assert.deepEqual(context.clinicianDefined, ["fat"]);
+});
+
+test("the health rules hold no numbers, only which nutrients a condition touches", () => {
+  for (const rule of Object.values(conditionRules))
+    for (const level of Object.values(rule!.impacts))
+      assert.ok(
+        level === "CONDITION_SENSITIVE" || level === "CLINICIAN_DEFINED",
+      );
+});
+
+const fromPlan: Goals = {
+  kcal: 1700,
+  proteinG: 77,
+  carbsG: 221,
+  fatG: 57,
+  workoutsPerWeek: 4,
+  note: null,
+  plan,
+};
+const fromDoctor: Goals = {
+  kcal: 1600,
+  proteinG: 50,
+  carbsG: 200,
+  fatG: 55,
+  workoutsPerWeek: 2,
+  note: "From my nephrologist",
+  plan: null,
+};
+
+test("saved goals show the right line and flags, and a doctor's numbers are never flagged", () => {
+  assert.match(goalLine(fromPlan, null) ?? "", /^Lose about/);
+  assert.equal(goalLine(fromPlan, answers(KIDNEY)), "Keep your weight steady");
+  assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY, DIABETES)), []);
+  assert.deepEqual(flaggedFor(fromPlan, answers(KIDNEY)), []);
+  assert.deepEqual(flaggedFor(fromDoctor, answers(KIDNEY, DIABETES)), []);
+  assert.equal(goalLine(fromDoctor, answers(KIDNEY)), null);
+});
+
+test("changing health answers works the goal out again, but leaves a doctor's numbers alone", () => {
+  if (general.status !== "ok" || maintenance.status !== "ok") return;
+  const kidney = goalsAfterHealthChange(fromPlan, answers(KIDNEY), NOW);
+  assert.equal(kidney?.kcal, maintenance.targets.kcal);
+  assert.equal(
+    kidney?.proteinG,
+    Math.round(KIDNEY_PROTEIN_G_PER_KG * plan.weightKg),
+  );
+  assert.equal(kidney?.workoutsPerWeek, 4);
+  assert.deepEqual(kidney?.plan, plan);
+  const cleared = goalsAfterHealthChange(fromPlan, null, NOW);
+  assert.equal(cleared?.kcal, general.targets.kcal);
+  assert.equal(goalsAfterHealthChange(fromDoctor, answers(KIDNEY), NOW), null);
 });
