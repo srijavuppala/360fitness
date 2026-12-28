@@ -30,7 +30,7 @@ import {
   HEALTH_INTRO,
   HEALTH_NOTICE,
 } from "../logic/healthCopy";
-import { goalsAfterHealthChange } from "../logic/healthGoal";
+import { refreshGoal } from "../refreshGoal";
 
 export default function HealthScreen() {
   const { data, error, reload } = useLoader(() => api.health.get());
@@ -40,16 +40,6 @@ export default function HealthScreen() {
       {error ? <Notice onRetry={reload}>{error}</Notice> : <Loading />}
     </Sheet>
   );
-}
-
-/**
- * When the goal was worked out from a plan, work it out again with the new
- * answers, so Today shows the right numbers straight away.
- */
-async function refreshGoal(health: HealthAnswers | null) {
-  const goals = await api.goals.get();
-  const next = goalsAfterHealthChange(goals, health);
-  if (next) await api.goals.save(next);
 }
 
 function HealthForm({ initial }: { initial: HealthProfile | null }) {

@@ -14,6 +14,7 @@ import { ApiError } from "../../../api/http";
 import { useLoader } from "../../../shared/hooks/useLoader";
 import { colors as c } from "../../../shared/ui/theme";
 import { fileNameFor, readableAction } from "../logic/privacy";
+import { refreshGoal } from "../../health/refreshGoal";
 
 /** Saves the JSON as a file in a browser, or opens the share sheet on a phone. */
 async function deliver(json: string) {
@@ -63,6 +64,16 @@ export default function PrivacyScreen() {
     run("health", async () => {
       await api.health.remove();
       health.reload();
+      try {
+        // Like the Health screen: a goal worked out from the plan goes back
+        // to the general estimate once the health answers are gone.
+        await refreshGoal(null);
+      } catch {
+        setError(
+          "Your health answers were removed, but your goal couldn't be updated. Open Your goal and save it again.",
+        );
+        return;
+      }
       setMessage(
         "Your health answers were removed. Your goals, meals and workouts stay.",
       );
